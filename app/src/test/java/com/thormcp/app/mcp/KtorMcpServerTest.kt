@@ -1,0 +1,218 @@
+package com.thormcp.app.mcp
+
+import com.thormcp.app.data.db.ExistingRomInfo
+import com.thormcp.app.data.db.GameDao
+import com.thormcp.app.data.db.GameEntity
+import com.thormcp.app.data.db.OwnedTitleInfo
+import com.thormcp.app.data.db.PlatformStatRow
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
+import io.modelcontextprotocol.kotlin.sdk.server.Server
+import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
+import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
+import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KtorMcpServerTest {
+
+    private class FakeGameDao : GameDao {
+        private val games = listOf(
+            GameEntity(
+                id = 1L,
+                title = "Chrono Trigger",
+                normalizedTitle = "chrono trigger",
+                platform = "snes",
+                romPath = "/storage/emulated/0/ROMs/snes/Chrono Trigger (USA).sfc",
+                fileSizeBytes = 4_194_304L,
+                hasSaveData = true,
+            ),
+        )
+
+        override suspend fun searchFts(
+            ftsQuery: String,
+            platform: String?,
+            genre: String?,
+            hasSaveData: Boolean?,
+            limit: Int,
+        ): List<GameEntity> = games
+
+        override suspend fun searchFiltered(
+            likeQuery: String?,
+            platform: String?,
+            genre: String?,
+            hasSaveData: Boolean?,
+            limit: Int,
+        ): List<GameEntity> = games
+
+        override suspend fun getById(id: Long): GameEntity? = games.firstOrNull { it.id == id }
+        override suspend fun findByExactTitleOrNormalized(title: String, normalizedTitle: String): GameEntity? =
+            games.firstOrNull()
+
+        override suspend fun findByTitleLike(title: String): GameEntity? = games.firstOrNull()
+        override suspend fun getAllExistingRomInfo(): List<ExistingRomInfo> = emptyList()
+        override suspend fun getAllOwnedTitles(): List<OwnedTitleInfo> =
+            games.map { OwnedTitleInfo(it.normalizedTitle, it.platform) }
+
+        override suspend fun getPlatformStats(): List<PlatformStatRow> =
+            listOf(PlatformStatRow(platform = "snes", gameCount = 1, playedCount = 1, totalBytes = 4_194_304L))
+
+        override fun observePlatformStats(): Flow<List<PlatformStatRow>> = MutableStateFlow(emptyList())
+        override suspend fun getTotalCount(): Int = games.size
+        override fun observeTotalCount(): Flow<Int> = MutableStateFlow(games.size)
+        override suspend fun getTotalPlayedCount(): Int = 1
+        override fun observePlayedCount(): Flow<Int> = MutableStateFlow(1)
+        override suspend fun getTotalStorageBytes(): Long = 4_194_304L
+        override fun observeTotalStorageBytes(): Flow<Long> = MutableStateFlow(4_194_304L)
+        override fun observeRecentOrAll(limit: Int): Flow<List<GameEntity>> = MutableStateFlow(games)
+        override suspend fun upsertAll(games: List<GameEntity>) = Unit
+        override suspend fun deleteByRomPaths(romPaths: List<String>) = Unit
+        override suspend fun clearAll() = Unit
+    }
+
+    private fun createTestServer(): Server {
+        val server = Server(
+            serverInfo = Implementation(name = "ThorMCP", version = "0.1.0"),
+            options = ServerOptions(
+                capabilities = ServerCapabilities(
+                    tools = ServerCapabilities.Tools(listChanged = true),
+                    resources = ServerCapabilities.Resources(subscribe = false, listChanged = true),
+                ),
+            ),
+        )
+        server.addTool(
+            name = "search_local_library",
+            description = "Test local library search",
+            inputSchema = ToolSchema(),
+        ) { _ ->
+            CallToolResult(content = listOf(TextContent("""{"count":1,"games":[{"title":"Chrono Trigger"}]}""")))
+        }
+        server.addResource(
+            uri = "thor://library/stats",
+            name = "Library Stats",
+            description = "Stats resource",
+            mimeType = "application/json",
+        ) { req ->
+            ReadResourceResult(
+                contents = listOf(
+                    TextResourceContents(
+                        text = """{"total_games":1,"played_count":1}""",
+                        uri = req.uri,
+                        mimeType = "application/json",
+                    ),
+                ),
+            )
+        }
+        return server
+    }
+
+    @Test
+    fun `health, bearer auth, and MCP Streamable HTTP handshake work end-to-end`() = testApplication {
+        val server = createTestServer()
+        val fakeDao = FakeGameDao()
+        application {
+            configureThorMcpModule(
+                mcpServer = server,
+                bindToLan = true,
+                bearerTokenProvider = { "secret-thor-token" },
+                gameDao = fakeDao,
+            )
+        }
+
+        // 1. Health endpoint works without Bearer auth
+        val healthResp = client.get("/health")
+        assertEquals(HttpStatusCode.OK, healthResp.status)
+        val healthJson = Json.parseToJsonElement(healthResp.bodyAsText()).jsonObject
+        assertEquals("ok", healthJson["status"]?.jsonPrimitive?.content)
+        assertEquals("1", healthJson["indexed_games"]?.jsonPrimitive?.content)
+
+        // 2. Unauthenticated or wrong Bearer token on /mcp returns 401
+        val unauthResp = client.post("/mcp") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Accept, "application/json, text/event-stream")
+            setBody("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, unauthResp.status)
+
+        // 3. Authenticated initialize establishes session
+        val initResp = client.post("/mcp") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Accept, "application/json, text/event-stream")
+            header(HttpHeaders.Authorization, "Bearer secret-thor-token")
+            setBody(
+                """
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "initialize",
+                  "params": {
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": {},
+                    "clientInfo": {"name": "test-client", "version": "1.0.0"}
+                  }
+                }
+                """.trimIndent(),
+            )
+        }
+        assertEquals(HttpStatusCode.OK, initResp.status)
+        val sessionId = initResp.headers["Mcp-Session-Id"]
+        assertNotNull("Expected Mcp-Session-Id header", sessionId)
+
+        // 4. Send notifications/initialized
+        val notifResp = client.post("/mcp") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Accept, "application/json, text/event-stream")
+            header(HttpHeaders.Authorization, "Bearer secret-thor-token")
+            header("Mcp-Session-Id", sessionId!!)
+            setBody("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
+        }
+        assertTrue(notifResp.status.value in 200..204)
+
+        // 5. List tools
+        val toolsResp = client.post("/mcp") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Accept, "application/json, text/event-stream")
+            header(HttpHeaders.Authorization, "Bearer secret-thor-token")
+            header("Mcp-Session-Id", sessionId)
+            setBody("""{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""")
+        }
+        assertEquals(HttpStatusCode.OK, toolsResp.status)
+        val toolsBody = Json.parseToJsonElement(toolsResp.bodyAsText()).jsonObject
+        val toolsArray = toolsBody["result"]!!.jsonObject["tools"]!!.jsonArray
+        assertEquals(1, toolsArray.size)
+        assertEquals("search_local_library", toolsArray[0].jsonObject["name"]?.jsonPrimitive?.content)
+
+        // 6. Read resource thor://library/stats
+        val resResp = client.post("/mcp") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Accept, "application/json, text/event-stream")
+            header(HttpHeaders.Authorization, "Bearer secret-thor-token")
+            header("Mcp-Session-Id", sessionId)
+            setBody("""{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"thor://library/stats"}}""")
+        }
+        assertEquals(HttpStatusCode.OK, resResp.status)
+        val resText = resResp.bodyAsText()
+        assertTrue(resText.contains("total_games"))
+    }
+}

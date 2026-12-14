@@ -1,0 +1,41 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep obsidian radial backdrop -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="46"
+                android:centerColor="#081020"
+                android:endColor="#030509"
+                android:gradientRadius="72"
+                android:startColor="#13294B"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle geometric circuit grid lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,10 L92,32 L92,76 L54,98 L16,76 L16,32 Z"
+        android:strokeAlpha="0.35"
+        android:strokeColor="#1E3A5F"
+        android:strokeWidth="0.9" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,18 L85,36 L85,72 L54,90 L23,72 L23,36 Z"
+        android:strokeAlpha="0.25"
+        android:strokeColor="#1D4ED8"
+        android:strokeWidth="0.7" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M0,26 L23,36 M108,26 L85,36 M0,82 L23,72 M108,82 L85,72 M54,0 L54,18 M54,90 L54,108"
+        android:strokeAlpha="0.3"
+        android:strokeColor="#1E3A5F"
+        android:strokeWidth="0.9" />
+</vector>

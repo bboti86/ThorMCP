@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ThorMCP</string>
+    <string name="notification_channel_name">ThorMCP Server</string>
+    <string name="notification_channel_desc">Persistent status for the local Model Context Protocol server</string>
+    <string name="tile_label">ThorMCP</string>
+    <string name="shortcut_start_short">Start Server</string>
+    <string name="shortcut_start_long">Start MCP Server</string>
+    <string name="shortcut_reindex_short">Re-index</string>
+    <string name="shortcut_reindex_long">Re-index Game Library</string>
+    <string name="shortcut_stop_short">Stop Server</string>
+    <string name="shortcut_stop_long">Stop MCP Server</string>
+</resources>

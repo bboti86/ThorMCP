@@ -1,0 +1,14 @@
+<resources>
+    <style name="Theme.ThorMCP" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#05070B</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+
+    <style name="Theme.ThorMCP.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#000000</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.ThorMCP</item>
+    </style>
+</resources>

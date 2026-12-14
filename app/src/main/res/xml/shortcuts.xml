@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_start"
+        android:shortcutId="shortcut_start_server"
+        android:shortcutLongLabel="@string/shortcut_start_long"
+        android:shortcutShortLabel="@string/shortcut_start_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.thormcp.app.ui.MainActivity"
+            android:targetPackage="com.thormcp.app">
+            <extra
+                android:name="extra_shortcut_action"
+                android:value="start" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_reindex"
+        android:shortcutId="shortcut_reindex"
+        android:shortcutLongLabel="@string/shortcut_reindex_long"
+        android:shortcutShortLabel="@string/shortcut_reindex_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.thormcp.app.ui.MainActivity"
+            android:targetPackage="com.thormcp.app">
+            <extra
+                android:name="extra_shortcut_action"
+                android:value="reindex" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_stop"
+        android:shortcutId="shortcut_stop_server"
+        android:shortcutLongLabel="@string/shortcut_stop_long"
+        android:shortcutShortLabel="@string/shortcut_stop_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.thormcp.app.ui.MainActivity"
+            android:targetPackage="com.thormcp.app">
+            <extra
+                android:name="extra_shortcut_action"
+                android:value="stop" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+**/build/
+local.properties
+
+# Keystores & secrets
+*.jks
+*.keystore
+!debug.keystore
+
+# IDE
+.idea/
+*.iml
+captures/
+.cxx/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Keep gradle-wrapper.jar explicitly tracked
+!gradle/wrapper/gradle-wrapper.jar
