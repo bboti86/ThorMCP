@@ -85,9 +85,34 @@ import com.thormcp.app.ui.theme.ThorSurface
 import com.thormcp.app.ui.theme.ThorSurfaceElevated
 import com.thormcp.app.ui.theme.ThorTextSecondary
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val prettyConfigJson = Json { prettyPrint = true }
+
+internal fun buildMcpClientConfigJson(url: String, bearerToken: String): String {
+    val trimmedToken = bearerToken.trim()
+    val root = buildJsonObject {
+        putJsonObject("mcpServers") {
+            putJsonObject("thormcp") {
+                put("type", "http")
+                put("url", url)
+                if (trimmedToken.isNotEmpty()) {
+                    putJsonObject("headers") {
+                        put("Authorization", "Bearer $trimmedToken")
+                    }
+                }
+            }
+        }
+    }
+    return prettyConfigJson.encodeToString(JsonObject.serializer(), root)
+}
 
 @Composable
 fun DashboardScreen(
@@ -433,25 +458,7 @@ private fun EndpointsCard(
             OutlinedButton(
                 onClick = {
                     val targetUrl = if (bindToLan && lanUrl != null) lanUrl else localUrl
-                    val headersBlock = if (bearerToken.isNotBlank()) {
-                        """,
-      "headers": {
-        "Authorization": "Bearer $bearerToken"
-      }"""
-                    } else {
-                        ""
-                    }
-                    val snippet = """
-                        {
-                          "mcpServers": {
-                            "thormcp": {
-                              "type": "http",
-                              "url": "$targetUrl"$headersBlock
-                            }
-                          }
-                        }
-                    """.trimIndent()
-                    onCopy("MCP Client JSON", snippet)
+                    onCopy("MCP Client JSON", buildMcpClientConfigJson(targetUrl, bearerToken))
                 },
                 border = BorderStroke(1.dp, ThorCyan.copy(alpha = 0.45f)),
                 contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),

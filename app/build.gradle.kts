@@ -13,12 +13,12 @@ val resolvedVersionName: String = (project.findProperty("versionName") as String
     ?.trim()
     ?.removePrefix("v")
     ?.takeIf { it.isNotEmpty() }
-    ?: "0.1.0"
+    ?: "0.1.1"
 
 val resolvedVersionCode: Int = (project.findProperty("versionCode") as String?)
     ?.trim()
     ?.toIntOrNull()
-    ?: 1
+    ?: 1001
 
 fun readCredential(name: String): String? =
     System.getenv(name)?.takeIf { it.isNotBlank() }

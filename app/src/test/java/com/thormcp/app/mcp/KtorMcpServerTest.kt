@@ -5,6 +5,9 @@ import com.thormcp.app.data.db.GameDao
 import com.thormcp.app.data.db.GameEntity
 import com.thormcp.app.data.db.OwnedTitleInfo
 import com.thormcp.app.data.db.PlatformStatRow
+import com.thormcp.app.data.prefs.AppSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -26,7 +29,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -34,6 +40,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.ServerSocket
 
 class KtorMcpServerTest {
 
@@ -93,7 +100,7 @@ class KtorMcpServerTest {
 
     private fun createTestServer(): Server {
         val server = Server(
-            serverInfo = Implementation(name = "ThorMCP", version = "0.1.0"),
+            serverInfo = Implementation(name = "ThorMCP", version = "0.1.1"),
             options = ServerOptions(
                 capabilities = ServerCapabilities(
                     tools = ServerCapabilities.Tools(listChanged = true),
@@ -125,6 +132,19 @@ class KtorMcpServerTest {
             )
         }
         return server
+    }
+
+    private fun parseMcpJsonPayload(rawBody: String): JsonObject {
+        val trimmed = rawBody.trim()
+        if (trimmed.startsWith("{")) {
+            return Json.parseToJsonElement(trimmed).jsonObject
+        }
+        val sseData = trimmed.lineSequence()
+            .filter { it.startsWith("data:") }
+            .map { it.removePrefix("data:").trim() }
+            .firstOrNull { it.startsWith("{") }
+            ?: error("Unexpected MCP payload: $rawBody")
+        return Json.parseToJsonElement(sseData).jsonObject
     }
 
     @Test
@@ -198,21 +218,131 @@ class KtorMcpServerTest {
             setBody("""{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""")
         }
         assertEquals(HttpStatusCode.OK, toolsResp.status)
-        val toolsBody = Json.parseToJsonElement(toolsResp.bodyAsText()).jsonObject
+        val toolsBody = parseMcpJsonPayload(toolsResp.bodyAsText())
         val toolsArray = toolsBody["result"]!!.jsonObject["tools"]!!.jsonArray
         assertEquals(1, toolsArray.size)
         assertEquals("search_local_library", toolsArray[0].jsonObject["name"]?.jsonPrimitive?.content)
 
-        // 6. Read resource thor://library/stats
+        // 6. Call search_local_library
+        val callResp = client.post("/mcp") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Accept, "application/json, text/event-stream")
+            header(HttpHeaders.Authorization, "Bearer secret-thor-token")
+            header("Mcp-Session-Id", sessionId)
+            setBody("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_local_library","arguments":{}}}""")
+        }
+        assertEquals(HttpStatusCode.OK, callResp.status)
+        assertTrue(callResp.bodyAsText().contains("Chrono Trigger"))
+
+        // 7. Read resource thor://library/stats
         val resResp = client.post("/mcp") {
             contentType(ContentType.Application.Json)
             header(HttpHeaders.Accept, "application/json, text/event-stream")
             header(HttpHeaders.Authorization, "Bearer secret-thor-token")
             header("Mcp-Session-Id", sessionId)
-            setBody("""{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"thor://library/stats"}}""")
+            setBody("""{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"thor://library/stats"}}""")
         }
         assertEquals(HttpStatusCode.OK, resResp.status)
         val resText = resResp.bodyAsText()
         assertTrue(resText.contains("total_games"))
+    }
+
+    @Test
+    fun `live KtorMcpHost CIO loopback server responds to real HTTP MCP client`() = runBlocking {
+        withTimeout(15_000) {
+            val port = ServerSocket(0).use { it.localPort }
+            val settings = AppSettings(
+                port = port,
+                bindToLan = false,
+                bearerToken = "live-test-token",
+            )
+            val host = KtorMcpHost(createTestServer(), FakeGameDao())
+            val httpClient = HttpClient(OkHttp)
+
+            try {
+                host.start(settings) { settings.bearerToken }
+                val baseUrl = "http://127.0.0.1:$port"
+
+                val healthResp = httpClient.get("$baseUrl/health")
+                assertEquals(HttpStatusCode.OK, healthResp.status)
+                val healthJson = Json.parseToJsonElement(healthResp.bodyAsText()).jsonObject
+                assertEquals("ok", healthJson["status"]?.jsonPrimitive?.content)
+                assertEquals("true", healthJson["auth_required"]?.jsonPrimitive?.content)
+
+                val unauthResp = httpClient.post("$baseUrl/mcp") {
+                    contentType(ContentType.Application.Json)
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    setBody("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""")
+                }
+                assertEquals(HttpStatusCode.Unauthorized, unauthResp.status)
+
+                val initResp = httpClient.post("$baseUrl/mcp") {
+                    contentType(ContentType.Application.Json)
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    header(HttpHeaders.Authorization, "Bearer live-test-token")
+                    setBody(
+                        """
+                        {
+                          "jsonrpc": "2.0",
+                          "id": 1,
+                          "method": "initialize",
+                          "params": {
+                            "protocolVersion": "2025-11-25",
+                            "capabilities": {},
+                            "clientInfo": {"name": "okhttp-loopback", "version": "1.0.0"}
+                          }
+                        }
+                        """.trimIndent(),
+                    )
+                }
+                assertEquals(HttpStatusCode.OK, initResp.status)
+                val sessionId = initResp.headers["Mcp-Session-Id"]
+                assertNotNull("Expected Mcp-Session-Id from live CIO host", sessionId)
+
+                val notifResp = httpClient.post("$baseUrl/mcp") {
+                    contentType(ContentType.Application.Json)
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    header(HttpHeaders.Authorization, "Bearer live-test-token")
+                    header("Mcp-Session-Id", sessionId!!)
+                    setBody("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
+                }
+                assertTrue(notifResp.status.value in 200..204)
+
+                val listResp = httpClient.post("$baseUrl/mcp") {
+                    contentType(ContentType.Application.Json)
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    header(HttpHeaders.Authorization, "Bearer live-test-token")
+                    header("Mcp-Session-Id", sessionId)
+                    setBody("""{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""")
+                }
+                assertEquals(HttpStatusCode.OK, listResp.status)
+                val listJson = parseMcpJsonPayload(listResp.bodyAsText())
+                val tools = listJson["result"]!!.jsonObject["tools"]!!.jsonArray
+                assertEquals("search_local_library", tools[0].jsonObject["name"]?.jsonPrimitive?.content)
+
+                val callResp = httpClient.post("$baseUrl/mcp") {
+                    contentType(ContentType.Application.Json)
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    header(HttpHeaders.Authorization, "Bearer live-test-token")
+                    header("Mcp-Session-Id", sessionId)
+                    setBody("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_local_library","arguments":{}}}""")
+                }
+                assertEquals(HttpStatusCode.OK, callResp.status)
+                assertTrue(callResp.bodyAsText().contains("Chrono Trigger"))
+
+                val readResp = httpClient.post("$baseUrl/mcp") {
+                    contentType(ContentType.Application.Json)
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    header(HttpHeaders.Authorization, "Bearer live-test-token")
+                    header("Mcp-Session-Id", sessionId)
+                    setBody("""{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"thor://library/stats"}}""")
+                }
+                assertEquals(HttpStatusCode.OK, readResp.status)
+                assertTrue(readResp.bodyAsText().contains("total_games"))
+            } finally {
+                httpClient.close()
+                host.stop()
+            }
+        }
     }
 }

@@ -198,7 +198,7 @@ object PlatformCatalog {
         PlatformInfo(
             slug = "dos",
             displayName = "MS-DOS",
-            aliases = setOf("dos", "dosbox", "pc", "ms-dos"),
+            aliases = setOf("dos", "dosbox", "ms-dos", "pcdos"),
             igdbPlatformIds = listOf(13, 6),
             extensions = setOf("exe", "com", "bat", "dosz", "conf", "zip"),
         ),
@@ -215,6 +215,48 @@ object PlatformCatalog {
             aliases = setOf("pico8", "pico-8"),
             igdbPlatformIds = listOf(382),
             extensions = setOf("p8", "p8.png", "png"),
+        ),
+        PlatformInfo(
+            slug = "ps3",
+            displayName = "PlayStation 3",
+            aliases = setOf("ps3", "playstation3", "playstation 3", "rpcs3", "rpcsx", "aps3e", "armsx3"),
+            igdbPlatformIds = listOf(9),
+            extensions = setOf("iso", "pkg", "ps3", "ps3dir", "bin", "sfb"),
+        ),
+        PlatformInfo(
+            slug = "xbox",
+            displayName = "Xbox",
+            aliases = setOf("xbox", "ogxbox", "og xbox", "xbox classic", "xemu", "hakux"),
+            igdbPlatformIds = listOf(11),
+            extensions = setOf("xiso", "iso", "xbe", "cci"),
+        ),
+        PlatformInfo(
+            slug = "xbox360",
+            displayName = "Xbox 360",
+            aliases = setOf("xbox360", "xbox 360", "x360", "360", "xenia", "xendroid"),
+            igdbPlatformIds = listOf(12, 36),
+            extensions = setOf("iso", "xex", "god", "zar", "xbla"),
+        ),
+        PlatformInfo(
+            slug = "windows",
+            displayName = "PC / Windows",
+            aliases = setOf("windows", "win", "pc", "steam", "gamenative", "winlator"),
+            igdbPlatformIds = listOf(6),
+            extensions = setOf("exe", "bat", "lnk", "steam", "desktop", "gamenative"),
+        ),
+        PlatformInfo(
+            slug = "ports",
+            displayName = "Ports / PortMaster",
+            aliases = setOf("ports", "port", "portmaster", "starboard", "linux"),
+            igdbPlatformIds = listOf(3, 6),
+            extensions = setOf("port", "sh", "zip"),
+        ),
+        PlatformInfo(
+            slug = "flash",
+            displayName = "Flash / J2ME / Scratch",
+            aliases = setOf("flash", "swf", "swiff", "ruffle", "j2me", "scratch"),
+            igdbPlatformIds = listOf(82),
+            extensions = setOf("swf", "jar", "jad", "sb3", "sb2"),
         ),
     )
 
@@ -305,6 +347,12 @@ object PlatformCatalog {
             "pce", "sgx" -> "pcengine"
             "scummvm", "svm" -> "scummvm"
             "p8", "p8.png" -> "pico8"
+            "pkg", "ps3", "ps3dir", "sfb" -> "ps3"
+            "xiso", "xbe" -> "xbox"
+            "xex", "god", "zar", "xbla" -> "xbox360"
+            "steam", "gamenative" -> "windows"
+            "port" -> "ports"
+            "swf", "jar", "jad", "sb3", "sb2" -> "flash"
             else -> null
         }
     }

@@ -85,6 +85,12 @@ fun platformAccentColor(platform: String): Color = when (platform.lowercase()) {
     "pcengine" -> Color(0xFFEC4899)
     "scummvm", "dos", "openmw" -> Color(0xFF10B981)
     "pico8" -> Color(0xFFE879F9)
+    "ps3" -> Color(0xFF6366F1)
+    "xbox" -> Color(0xFF22C55E)
+    "xbox360" -> Color(0xFF84CC16)
+    "windows" -> Color(0xFF38BDF8)
+    "ports" -> Color(0xFF14B8A6)
+    "flash" -> Color(0xFFEF4444)
     else -> ThorCyan
 }
 

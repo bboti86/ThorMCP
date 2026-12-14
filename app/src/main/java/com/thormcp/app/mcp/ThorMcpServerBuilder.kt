@@ -100,7 +100,10 @@ class ThorMcpServerBuilder(
                     }
                     putJsonObject("platform") {
                         put("type", "string")
-                        put("description", "Optional platform filter such as snes, gba, ps2, psp, nds, 3ds, gc, wii, switch, arcade.")
+                        put(
+                            "description",
+                            "Optional platform filter such as snes, gba, ps2, ps3, psp, nds, 3ds, gc, wii, switch, xbox, xbox360, windows, ports, flash, arcade.",
+                        )
                     }
                     putJsonObject("genre") {
                         put("type", "string")

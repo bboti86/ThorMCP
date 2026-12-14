@@ -20,6 +20,18 @@ object EmulatorCatalog {
             category = "launcher",
         ),
         EmulatorDescriptor(
+            packageName = "com.nendo.argosy",
+            displayName = "Argosy Launcher",
+            supportedPlatforms = emptySet(),
+            category = "launcher",
+        ),
+        EmulatorDescriptor(
+            packageName = "com.droiddeck.launcher",
+            displayName = "DroidDeck",
+            supportedPlatforms = emptySet(),
+            category = "launcher",
+        ),
+        EmulatorDescriptor(
             packageName = "com.retroarch",
             displayName = "RetroArch",
             supportedPlatforms = setOf(
@@ -76,9 +88,51 @@ object EmulatorCatalog {
             category = "standalone",
         ),
         EmulatorDescriptor(
+            packageName = "xyz.aethersx2.tturnip",
+            displayName = "NetherSX2 Turnip",
+            supportedPlatforms = setOf("ps2"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "com.armsx2",
+            displayName = "ARMSX2",
+            supportedPlatforms = setOf("ps2"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
             packageName = "com.armsx2.android",
             displayName = "ARMSX2",
             supportedPlatforms = setOf("ps2"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "aenu.aps3e",
+            displayName = "aPS3e",
+            supportedPlatforms = setOf("ps3"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "aenu.aps3e.premium",
+            displayName = "aPS3e Premium",
+            supportedPlatforms = setOf("ps3"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "com.armsx3",
+            displayName = "ARMSX3",
+            supportedPlatforms = setOf("ps3"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "net.rpcsx",
+            displayName = "RPCSX",
+            supportedPlatforms = setOf("ps3"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "org.azahar_emu.azahar",
+            displayName = "Azahar 3DS",
+            supportedPlatforms = setOf("3ds"),
             category = "standalone",
         ),
         EmulatorDescriptor(
@@ -118,6 +172,18 @@ object EmulatorCatalog {
             category = "standalone",
         ),
         EmulatorDescriptor(
+            packageName = "me.magnum.melonds.nightly",
+            displayName = "melonDS Nightly",
+            supportedPlatforms = setOf("nds"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "me.magnum.melondualds",
+            displayName = "WatermelonDS",
+            supportedPlatforms = setOf("nds"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
             packageName = "org.vita3k.emulator",
             displayName = "Vita3K",
             supportedPlatforms = setOf("vita"),
@@ -136,6 +202,18 @@ object EmulatorCatalog {
             category = "standalone",
         ),
         EmulatorDescriptor(
+            packageName = "org.openmw.ds",
+            displayName = "OpenMW-DS",
+            supportedPlatforms = setOf("openmw"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "com.alpha3.launcher",
+            displayName = "OpenMW-DS (Legacy)",
+            supportedPlatforms = setOf("openmw"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
             packageName = "org.scummvm.scummvm",
             displayName = "ScummVM",
             supportedPlatforms = setOf("scummvm"),
@@ -150,6 +228,12 @@ object EmulatorCatalog {
         EmulatorDescriptor(
             packageName = "org.eden.emulator",
             displayName = "Eden",
+            supportedPlatforms = setOf("switch"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "dev.igawa6.edenduo",
+            displayName = "Eden Duo",
             supportedPlatforms = setOf("switch"),
             category = "standalone",
         ),
@@ -190,8 +274,20 @@ object EmulatorCatalog {
             category = "standalone",
         ),
         EmulatorDescriptor(
+            packageName = "com.nanodata.armsx",
+            displayName = "ARMSX1",
+            supportedPlatforms = setOf("psx"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
             packageName = "org.mupen64plusae.v3.fzurita",
             displayName = "M64Plus FZ",
+            supportedPlatforms = setOf("n64"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "org.mupen64plusae.v3.fzurita.pro",
+            displayName = "M64Plus FZ Pro",
             supportedPlatforms = setOf("n64"),
             category = "standalone",
         ),
@@ -205,6 +301,48 @@ object EmulatorCatalog {
             packageName = "io.recompiled.redream",
             displayName = "Redream",
             supportedPlatforms = setOf("dreamcast"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "com.rfandango.haku_x",
+            displayName = "HakuX",
+            supportedPlatforms = setOf("xbox"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "com.izzy2lost.x1box",
+            displayName = "Xemu Android",
+            supportedPlatforms = setOf("xbox"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "xendroid.compose",
+            displayName = "Xendroid",
+            supportedPlatforms = setOf("xbox360"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "io.wip.pico8",
+            displayName = "PICO-8",
+            supportedPlatforms = setOf("pico8"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "app.gamenative",
+            displayName = "GameNative",
+            supportedPlatforms = setOf("windows"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "org.force9.starboard",
+            displayName = "Starboard",
+            supportedPlatforms = setOf("ports"),
+            category = "standalone",
+        ),
+        EmulatorDescriptor(
+            packageName = "io.navivani.swiff",
+            displayName = "Swiff",
+            supportedPlatforms = setOf("flash"),
             category = "standalone",
         ),
     )

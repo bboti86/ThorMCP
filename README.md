@@ -24,7 +24,7 @@
   - Parses EmulationStation-style `gamelist.xml`, JSON metadata manifests, and `.lpl` RetroArch playlists, falling back cleanly to No-Intro/Redump filename normalization.
   - Cross-references `.srm`, `.sav`, `.state*`, `.mcd`, `.ps2`, `.ppst`, and emulator save directories for `hasSaveData` and `lastPlayedTimestamp`.
   - Room SQLite + **FTS4** full-text search with sub-second incremental directory/file mtime checks.
-- **Emulator & Core Discovery + Direct Launch**: Detects installed standalone emulators (RetroHrai!, RetroArch 32/64-bit, PPSSPP, AetherSX2/NetherSX2/ARMSX2, Azahar/Lime3DS/Citra, DraStic/melonDS, DuckStation, M64Plus FZ, Dolphin, Cemu, Vita3K, OpenMW, ScummVM, Flycast/Redream, Eden/Sudachi/Citron/Yuzu) plus custom package names and RetroArch cores/playlists.
+- **Emulator & Core Discovery + Direct Launch**: Detects installed standalone emulators and frontends (RetroHrai!, Argosy Launcher, DroidDeck, RetroArch 32/64-bit, PPSSPP, AetherSX2/NetherSX2/Turnip/ARMSX2, aPS3e/ARMSX3/RPCSX, Azahar/Lime3DS/Citra, DraStic/melonDS/WatermelonDS, DuckStation/ARMSX1, M64Plus FZ/Pro, Dolphin, Cemu, Vita3K, OpenMW/OpenMW-DS, ScummVM, Flycast/Redream, Eden/Eden Duo/Sudachi/Citron/Yuzu, HakuX/Xemu, Xendroid, PICO-8, GameNative, Starboard, Swiff) plus custom package names and RetroArch cores/playlists.
 - **External Game DB & Home Server**:
   - **IGDB API v4** via automatic Twitch OAuth `client_credentials` token caching/refresh, tagging every hit as `OWNED_ON_DEVICE`, `AVAILABLE_ON_ROMM`, or `NOT_OWNED`.
   - **RomM** self-hosted REST API (`/api/roms` & `/api/platforms`) with HTTP Basic Auth or OAuth2 Bearer token.
@@ -69,7 +69,7 @@ Every release publishes a single consistently signed APK (`thormcp-v<version>.ap
 1. Open the **Settings** tab in ThorMCP.
 2. Set your directories using the folder picker button or by typing paths directly:
    - **RetroHrai! Assets Folder** (default: `/storage/emulated/0/RetroHrai`) — where `gamelist.xml`, JSON metadata, covers, and PDF manuals live.
-   - **ROMs Root Folder** (default: `/storage/emulated/0/ROMs`) — organized by platform subfolder (`snes/`, `gba/`, `ps2/`, `psp/`, `nds/`, `3ds/`, `gc/`, `switch/`, etc.).
+   - **ROMs Root Folder** (default: `/storage/emulated/0/ROMs`) — organized by platform subfolder (`snes/`, `gba/`, `ps2/`, `ps3/`, `psp/`, `nds/`, `3ds/`, `gc/`, `switch/`, `xbox/`, `xbox360/`, `windows/`, `ports/`, `flash/`, etc.).
    - **RetroArch / Saves Root Folder** (default: `/storage/emulated/0/RetroArch`) — used for `.lpl` playlists, cores/info/config detection, and `.srm`/`.state` save files.
    - **Custom Emulator Packages** *(optional)* — comma-separated Android package IDs for niche or nightly emulators not in the built-in catalog.
 3. Return to the **Dashboard** tab and tap **Re-index**.
@@ -84,7 +84,7 @@ Every release publishes a single consistently signed APK (`thormcp-v<version>.ap
   - Tap the magic-wand button in **Optional Bearer API Token** on the **Settings** tab to generate a 48-character hex token.
   - If you change the **Port** or **Bind LAN** setting while the server is running, tap **Apply Pending Port / Bind (Restart Server)** in Settings.
 - **IGDB API v4 *(optional)*:**
-  1. Enable 2FA on a Twitch account and register a **Confidential** application at [dev.twitch.tv/console](https://dev.twitch.tv/console) (redirect URL `http://localhost`).
+  1. Enable 2FA on a Twitch account and register a **Confidential** application at [dev.twitch.tv/console](https://dev.twitch.tv/console) (redirect URL `https://localhost` — Twitch requires `https://`, even though the `client_credentials` flow does not redirect there).
   2. Paste **Client ID** and **Client Secret** into ThorMCP **Settings** → tap **Test Connection**.
 - **RomM Home Server *(optional)*:**
   - Enter your RomM **Base URL** (e.g. `http://192.168.1.50:8080`) plus **Username + Password** or an **OAuth2 Bearer Token** → tap **Test Connection**.
@@ -281,7 +281,7 @@ Requirements: JDK 21 (or JDK 17+) and Android SDK (`compileSdk = 36`, `build-too
 ./gradlew assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/thormcp-v0.1.0-debug.apk`.
+The debug APK is written to `app/build/outputs/apk/debug/thormcp-v0.1.1-debug.apk`.
 
 ---
 

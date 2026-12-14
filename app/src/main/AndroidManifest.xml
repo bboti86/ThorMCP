@@ -17,6 +17,8 @@
     <queries>
         <!-- Launchers -->
         <package android:name="com.retrohrai.launcher" />
+        <package android:name="com.nendo.argosy" />
+        <package android:name="com.droiddeck.launcher" />
 
         <!-- RetroArch -->
         <package android:name="com.retroarch" />
@@ -27,28 +29,40 @@
         <package android:name="org.ppsspp.ppsspp" />
         <package android:name="org.ppsspp.ppssppgold" />
 
-        <!-- PS2 -->
+        <!-- PS2 / PS3 -->
         <package android:name="xyz.aethersx2.android" />
         <package android:name="xyz.nethersx2.android" />
+        <package android:name="xyz.aethersx2.tturnip" />
+        <package android:name="com.armsx2" />
         <package android:name="com.armsx2.android" />
+        <package android:name="aenu.aps3e" />
+        <package android:name="aenu.aps3e.premium" />
+        <package android:name="com.armsx3" />
+        <package android:name="net.rpcsx" />
 
         <!-- 3DS / DS -->
+        <package android:name="org.azahar_emu.azahar" />
         <package android:name="io.github.lime3ds.android" />
         <package android:name="org.azahar.emu" />
         <package android:name="io.github.azahar_emu.azahar" />
         <package android:name="org.citra.citra_emu" />
         <package android:name="com.dsemu.drastic" />
         <package android:name="me.magnum.melonds" />
+        <package android:name="me.magnum.melonds.nightly" />
+        <package android:name="me.magnum.melondualds" />
 
         <!-- Vita / Morrowind / ScummVM -->
         <package android:name="org.vita3k.emulator" />
         <package android:name="is.xyz.omw" />
         <package android:name="is.xyz.omw_nightly" />
+        <package android:name="org.openmw.ds" />
+        <package android:name="com.alpha3.launcher" />
         <package android:name="org.scummvm.scummvm" />
 
         <!-- Switch / Nintendo -->
         <package android:name="dev.eden.eden_emulator" />
         <package android:name="org.eden.emulator" />
+        <package android:name="dev.igawa6.edenduo" />
         <package android:name="org.sudachi.sudachi_emu" />
         <package android:name="org.citron.citron_emu" />
         <package android:name="org.yuzu.yuzu_emu" />
@@ -57,9 +71,20 @@
 
         <!-- PS1 / N64 / Dreamcast -->
         <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="com.nanodata.armsx" />
         <package android:name="org.mupen64plusae.v3.fzurita" />
+        <package android:name="org.mupen64plusae.v3.fzurita.pro" />
         <package android:name="com.flycast.emulator" />
         <package android:name="io.recompiled.redream" />
+
+        <!-- Xbox / Xbox 360 / PICO-8 / PC / Ports / Flash -->
+        <package android:name="com.rfandango.haku_x" />
+        <package android:name="com.izzy2lost.x1box" />
+        <package android:name="xendroid.compose" />
+        <package android:name="io.wip.pico8" />
+        <package android:name="app.gamenative" />
+        <package android:name="org.force9.starboard" />
+        <package android:name="io.navivani.swiff" />
 
         <!-- Allow discovering custom emulators & file viewers on Android 13+ -->
         <intent>
