@@ -1,124 +1,118 @@
 <div align="center">
   <img src="docs/thormcp-icon.png" width="112" alt="ThorMCP Icon" />
   <h1>ThorMCP</h1>
-  <p><strong>Native Android Retro Gaming Library &amp; Emulator MCP Server for the AYN Thor</strong></p>
+  <p><strong>Your Personal AI Assistant Companion for Retro Gaming on the AYN Thor</strong></p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38BDF8.svg" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Android-13%2B%20(API%2033--36)-22C55E.svg" alt="Android 13+" />
-    <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF.svg" alt="Kotlin 2.4.21" />
-    <img src="https://img.shields.io/badge/MCP%20SDK-0.16.0-F59E0B.svg" alt="MCP SDK 0.16.0" />
+    <img src="https://img.shields.io/badge/Android-13%2B-22C55E.svg" alt="Android 13+" />
     <a href="https://github.com/bboti86/ThorMCP/releases"><img src="https://img.shields.io/badge/Obtainium-Ready-0EA5E9.svg" alt="Obtainium Ready" /></a>
   </p>
 </div>
 
-**ThorMCP** is a lightweight, native Kotlin Android application (`minSdk = 33`, `targetSdk = 35`) designed for the **AYN Thor** dual-screen handheld. It runs a persistent local **Model Context Protocol (MCP)** server over **Streamable HTTP** (`/mcp`) and legacy **SSE** (`/sse`) using Ktor CIO and the official `io.modelcontextprotocol:kotlin-sdk`, giving desktop, mobile, and CLI AI assistants real-time visibility into your retro library, saves, emulators, IGDB, and self-hosted RomM server.
+**ThorMCP** runs a local **Model Context Protocol (MCP)** server directly on your **AYN Thor** (and Android 13+ gaming handhelds), letting desktop, CLI, and on-device AI assistants browse your ROM library, check save progress and per-game storage usage, inspect installed emulators, look up games on IGDB or your home RomM server, and launch games right on your handheld screen.
 
 ---
 
-## Features
+## Highlights
 
-- **OLED-First Dual-Screen Compose UI**: Compact pure-black Material 3 interface comfortable on the AYN Thor's 3.92" bottom OLED screen as well as standard 16:9 displays, with cover-art thumbnails, Android 12+ Splash Screen, Quick Settings Tile, and static launcher shortcuts (**Start Server**, **Re-index**, **Stop Server**).
-- **Persistent Background MCP Server (`ForegroundService`)**: Runs Ktor CIO with WakeLock + Wi-Fi Lock support, persistent notification actions (**Stop Server**, **Re-index Library**), optional `BOOT_COMPLETED` auto-start, live request logging, and optional constant-time Bearer token auth.
-- **Multi-Frontend & ROM Library Indexer**:
-  - Recursively scans user-configured ROMs, frontend metadata/asset folders (**RetroHrai!**, **ES-DE**, **Pegasus**, **LaunchBox**, **Daijishō**, **Beacon**, **RESET Collection** — comma-separated for multiple), and RetroArch/save directories.
-  - Parses EmulationStation/RetroHrai `gamelist.xml`, **Pegasus** `metadata.pegasus.txt`/`metadata.txt`, **LaunchBox** `Data/Platforms/*.xml`, JSON metadata manifests, `.lpl` RetroArch playlists, plus ES-DE `downloaded_media/` and LaunchBox `Images/`/`Manuals/`, falling back cleanly to No-Intro/Redump filename normalization.
-  - Cross-references `.srm`, `.sav`, `.state*`, `.mcd`, `.ps2`, `.ppst`, and emulator save directories for `hasSaveData` and `lastPlayedTimestamp`.
-  - Room SQLite + **FTS4** full-text search with sub-second incremental directory/file mtime checks.
-- **Emulator, Native Runner & Frontend Discovery + Direct Launch**: Detects installed standalone emulators, native runners, and frontends (**Peanuts Native**, RetroHrai!, **ES-DE**, **Daijishō**, **Beacon**, **LaunchBox**, **Pegasus**, **RESET Collection**, **ARC Browser**, Argosy Launcher, DroidDeck, Cocoon FE, iiSU, Console Launcher, RetroArch 32/64-bit, PPSSPP, AetherSX2/NetherSX2/Turnip/ARMSX2, aPS3e/ARMSX3/RPCSX, Azahar/Lime3DS/Citra, DraStic/melonDS/WatermelonDS, DuckStation/ARMSX1, M64Plus FZ/Pro, Dolphin, Cemu, Vita3K, OpenMW/OpenMW-DS, ScummVM, Flycast/Redream, Eden/Eden Duo/Sudachi/Citron/Yuzu, HakuX/Xemu, Xendroid, PICO-8, GameNative, Starboard, Swiff) plus custom package names and RetroArch cores/playlists.
-- **External Game DB & Home Server**:
-  - **IGDB API v4** via automatic Twitch OAuth `client_credentials` token caching/refresh, tagging every hit as `OWNED_ON_DEVICE`, `AVAILABLE_ON_ROMM`, or `NOT_OWNED`.
-  - **RomM** self-hosted REST API (`/api/roms` & `/api/platforms`) with HTTP Basic Auth or OAuth2 Bearer token.
+- **Designed for Dual-Screen Handhelds:** OLED-friendly dark interface tailored for the AYN Thor's **3.92" bottom screen** as well as standard 16:9 displays, plus a Quick Settings Tile and home-screen shortcuts (**Start Server**, **Re-index**, **Stop Server**).
+- **Works with Major Android Frontends:** Automatically indexes **RetroHrai!**, **ES-DE**, **LaunchBox**, **Pegasus**, **Daijishō**, **Argosy Launcher**, **Beacon**, **RESET Collection**, and **RetroArch** playlists (including box art, PDF manuals, and scraped descriptions).
+- **Smart Game Organization & Disk Space Tracking:** Covers **39 platforms** (NES through Switch, PS3, Xbox/360, Windows/Ports, PC Engine CD, Atari 2600/5200/7800), collapses multi-file folder bundles (Wii U, PS Vita, OpenMW, PS3) into single games, skips Switch update/DLC files, tracks **exact per-game disk space** (including multi-track `.cue`/`.m3u` discs and saves), and detects save files and save-state timestamps.
+- **Standalone Emulator & RetroArch Core Awareness:** Detects **72 built-in emulators, native runners, and frontends** (including **Peanuts Native**, **Eden**, **Azahar**, **PPSSPP**, **AetherSX2/NetherSX2**, **ARMSX1/2/3**, **aPS3e**, **RPCSX**, **Dolphin**, **Cemu**, **Vita3K**, **OpenMW**, **RetroArch** 32/64-bit, and more), custom packages, and active RetroArch cores (`Gambatte`, `mGBA`, `Snes9x`, `Stella`, `a5200`, `ProSystem`, `Geargrafx`, etc.).
+- **IGDB & Self-Hosted RomM Integration:** Search IGDB for recommendations (with automatic labels showing `OWNED_ON_DEVICE`, `AVAILABLE_ON_ROMM`, or `NOT_OWNED`), or query your home **RomM** library directly.
+- **Launch Games from Chat:** Ask your AI assistant to boot any game on your device into a compatible emulator or RetroArch.
 
 ---
 
-## Making ThorMCP Work on Your Device (AYN Thor / Android 13+)
+## Install on Your Handheld
 
-### Step 1: Install via Obtainium (Recommended) or GitHub Releases
+Every release ships a single signed APK (`thormcp-v<version>.apk`), so updates install cleanly without signature mismatches.
 
-Every release publishes a single consistently signed APK (`thormcp-v<version>.apk`) so **Obtainium** can install and auto-update cleanly without signature mismatches.
+### Option A — Obtainium (Recommended for Auto-Updates)
 
-- **Option A — Obtainium (Auto-Updates):**
-  1. Open **Obtainium** on your AYN Thor.
-  2. Tap **Add App**.
-  3. Paste the repository URL:
-     ```text
-     https://github.com/bboti86/ThorMCP
-     ```
-  4. Obtainium automatically detects GitHub Releases and picks `thormcp-v*.apk`.
-  5. Tap **Add** → **Install**.
+1. Open **Obtainium** on your AYN Thor.
+2. Tap **Add App**.
+3. Paste the repository URL:
+   ```text
+   https://github.com/bboti86/ThorMCP
+   ```
+4. Obtainium automatically picks up GitHub Releases and selects `thormcp-v*.apk`.
+5. Tap **Add** → **Install**.
 
-- **Option B — Direct APK Download:**
-  1. Open [GitHub Releases](https://github.com/bboti86/ThorMCP/releases) on your handheld.
-  2. Download the latest `thormcp-v*.apk` asset and install it.
+### Option B — Manual APK Download
 
-### Step 2: First-Run Device Permissions & Background Stability
+1. Open [GitHub Releases](https://github.com/bboti86/ThorMCP/releases) on your device.
+2. Download the latest `thormcp-v*.apk` file and install it.
 
-1. **Grant All Files Access (`MANAGE_EXTERNAL_STORAGE`):**
-   - Open ThorMCP. On the **Dashboard** tab, tap **Grant Storage Permission** on the amber banner, enable **Allow access to manage all files** for ThorMCP, and navigate back.
-2. **Allow Notifications:**
-   - When toggling the server **ON** for the first time, allow notification permission so Android displays the persistent server status bar notification with **Stop Server** and **Re-index Library** controls.
-3. **Disable Battery Optimization (Recommended for Handhelds):**
-   - Go to **Android Settings → Apps → ThorMCP → App battery usage → Unrestricted**.
-   - Keep **Acquire WakeLock & Wi-Fi Lock** enabled in ThorMCP **Settings** so connections stay alive when either screen dims.
-4. **Add the Quick Settings Tile (Optional):**
-   - Swipe down your Android notification shade twice, tap the **Edit (pencil)** icon, and drag the **ThorMCP** tile into your active tiles to start/stop the MCP server from anywhere.
-   - You can also long-press the ThorMCP app icon on your home screen for **Start Server**, **Re-index**, and **Stop Server** shortcuts.
+---
 
-### Step 3: Configure Folders & Index Your Library
+## On-Device Setup Guide (AYN Thor / Android 13+)
 
-1. Open the **Settings** tab in ThorMCP.
-2. Set your directories using the folder picker button, one-tap frontend preset chips, or by typing paths directly:
-   - **Frontend Assets / Metadata Folder(s)** (default: `/storage/emulated/0/RetroHrai`) — supports **RetroHrai!**, **ES-DE** (`/storage/emulated/0/ES-DE`), **LaunchBox** (`/storage/emulated/0/LaunchBox`), **Pegasus** (`/storage/emulated/0/Pegasus`), **Daijishō**, etc. Comma-separate multiple folders if needed.
-   - **ROMs Root Folder** (default: `/storage/emulated/0/ROMs`) — organized by platform subfolder (`snes/`, `gba/`, `ps2/`, `ps3/`, `psp/`, `nds/`, `3ds/`, `gc/`, `switch/`, `xbox/`, `xbox360/`, `windows/`, `ports/`, `flash/`, etc.).
-   - **RetroArch / Saves Root Folder** (default: `/storage/emulated/0/RetroArch`) — used for `.lpl` playlists, cores/info/config detection, and `.srm`/`.state` save files.
-   - **Custom Emulator Packages** *(optional)* — comma-separated Android package IDs for niche or nightly emulators not in the built-in catalog.
-3. Return to the **Dashboard** tab and tap **Re-index**.
-4. Open the **Library** tab to verify your games, cover thumbnails, PDF manual badges, and save-state timestamps were parsed correctly.
+### Step 1: Grant Permissions & Keep Connections Alive
 
-### Step 4: Configure Network, Security & Optional APIs
+1. **All Files Access (Required):**
+   - Open ThorMCP. On the **Dashboard** tab, tap **Grant Storage Permission**, turn on **Allow access to manage all files**, and return to the app.
+2. **Notifications (Recommended):**
+   - When toggling the server **ON** for the first time, allow Notifications so ThorMCP shows its live status notification with **Stop Server** and **Re-index Library** buttons.
+3. **Display Over Other Apps / Overlay Permission (Needed for Instant Remote Launches):**
+   - Tap **Grant Overlay Permission** on the **Dashboard** banner (or **Grant** under **MCP Tools & Indexing** in **Settings**) and enable **Allow display over other apps** for ThorMCP.
+   - *Why this matters:* Android 13+ blocks background apps from opening emulators directly without this permission. With Overlay granted, AI launch commands open emulators immediately even while ThorMCP runs in the background; without it, ThorMCP posts a high-priority **"Tap to launch"** notification instead.
+4. **Unrestricted Battery Usage (Recommended):**
+   - Open **Android Settings → Apps → ThorMCP → App battery usage → Unrestricted**.
+   - Keep **Acquire WakeLock & Wi-Fi Lock** enabled in ThorMCP **Settings** so long AI sessions don't disconnect when either screen dims.
+5. **Quick Settings Tile & Shortcuts *(Optional)*:**
+   - Pull down Quick Settings twice, tap **Edit**, and drag **ThorMCP** into your active tiles to toggle the server anywhere. You can also long-press the app icon for **Start Server**, **Re-index**, and **Stop Server** shortcuts.
+
+### Step 2: Configure Folders & Index Your Library
+
+1. Open the **Settings** tab.
+2. Set your folders using the folder picker button, one-tap frontend preset chips, or by typing paths directly:
+   - **Frontend Assets / Metadata Folder(s)** *(default: `/storage/emulated/0/RetroHrai`)* — supports **RetroHrai!**, **ES-DE** (`/storage/emulated/0/ES-DE`), **LaunchBox** (`/storage/emulated/0/LaunchBox`), **Pegasus** (`/storage/emulated/0/Pegasus`), **Daijishō**, etc. Comma-separate multiple folders if you use more than one frontend.
+   - **ROMs Root Folder** *(default: `/storage/emulated/0/ROMs`)* — point this to your parent ROMs directory containing platform folders (`snes/`, `gba/`, `ps2/`, `ps3/`, `psp/`, `nds/`, `3ds/`, `gc/`, `wii/`, `wiiu/`, `switch/`, `xbox/`, `xbox360/`, `windows/`, `ports/`, `flash/`, `atari2600/`, `pcenginecd/`, etc.) or your microSD card path (`/storage/<SD-UUID>/ROMs`).
+   - **RetroArch / Saves Root Folder** *(default: `/storage/emulated/0/RetroArch`)* — detects `.lpl` playlists, core configs, and `.srm`/`.state` save files. If your saves live in a custom folder (e.g. `/storage/emulated/0/Systems/Assets/RetroArch/Saves`), ThorMCP automatically checks sibling `RetroArch` folders and `/storage/emulated/0/RetroArch` too.
+   - **Custom Emulator Packages** *(optional)* — comma-separated Android package IDs for niche or nightly emulators not in the built-in list.
+3. Return to **Dashboard** and tap **Re-index**.
+4. Open the **Library** tab to check your indexed games, cover art, PDF manual badges, game sizes, and save-state timestamps.
+
+### Step 3: Configure Network, Security & Optional Services
 
 - **Local-only vs. LAN Access:**
-  - Leave **Bind LAN (0.0.0.0)** **OFF** (`127.0.0.1`) if only Android AI apps running directly on the AYN Thor will connect.
-  - Turn **Bind LAN (0.0.0.0)** **ON** when connecting from a laptop/desktop (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, etc.) on the same Wi-Fi network.
-- **Bearer API Token (Recommended on LAN):**
-  - Tap the magic-wand button in **Optional Bearer API Token** on the **Settings** tab to generate a 48-character hex token.
-  - If you change the **Port** or **Bind LAN** setting while the server is running, tap **Apply Pending Port / Bind (Restart Server)** in Settings.
-- **IGDB API v4 *(optional)*:**
-  1. Enable 2FA on a Twitch account and register a **Confidential** application at [dev.twitch.tv/console](https://dev.twitch.tv/console) (redirect URL `https://localhost` — Twitch requires `https://`, even though the `client_credentials` flow does not redirect there).
-  2. Paste **Client ID** and **Client Secret** into ThorMCP **Settings** → tap **Test Connection**.
-- **RomM Home Server *(optional)*:**
-  - Enter your RomM **Base URL** (e.g. `http://192.168.1.50:8080`) plus **Username + Password** or an **OAuth2 Bearer Token** → tap **Test Connection**.
-  - Once configured, `check_romm_server` is automatically registered on the live MCP server and `search_external_gamedb` marks matching home-server titles as `AVAILABLE_ON_ROMM`.
+  - Turn **Bind LAN (`0.0.0.0`)** **OFF** (`127.0.0.1`) if only on-device Android AI apps will connect.
+  - Turn **Bind LAN (`0.0.0.0`)** **ON** to connect from a laptop, desktop, or CLI (`Antigravity`, `Claude Code`, `Cursor`, `VS Code`, `Windsurf`, etc.) on the same Wi-Fi.
+- **Bearer API Token *(Recommended on LAN)*:**
+  - Tap the magic-wand button in **Optional Bearer API Token** to generate a random 48-character token.
+  - Whenever you change **Port** or **Bind LAN** while running, tap **Apply Pending Port / Bind (Restart Server)**.
+- **IGDB API v4 *(Optional)*:**
+  1. Enable 2FA on a Twitch account and create a **Confidential** app at [dev.twitch.tv/console](https://dev.twitch.tv/console).
+  2. Set the OAuth Redirect URL to `https://localhost` *(Twitch requires `https://` even though ThorMCP only uses server-to-server `client_credentials`)*.
+  3. Paste **Client ID** and **Client Secret** in ThorMCP **Settings** → tap **Test Connection**.
+- **RomM Home Server *(Optional)*:**
+  - Enter your RomM **Base URL** (e.g. `http://192.168.1.50:8080`) and either **Username + Password** or an **OAuth2 Bearer Token** → tap **Test Connection**.
+  - When configured, `check_romm_server` becomes available automatically and IGDB results flag games sitting on your RomM server as `AVAILABLE_ON_ROMM`.
 
-### AYN Thor Dual-Screen Workflow Tip
+### Dual-Screen Tip (AYN Thor)
 
-Keep **ThorMCP** open on the **3.92" bottom OLED screen** (showing live MCP tool-call logs, client count, and uptime) while asking an AI client to search your backlog, check save progress, or invoke `launch_game_on_device` to boot games straight into your standalone emulator or RetroArch on the **top screen**.
-
-### Device Troubleshooting
-
-- **Can't reach `http://<thor-ip>:8765/mcp` from PC:** Ensure both devices are on the same Wi-Fi SSID (client/AP isolation disabled on router), **Bind LAN (0.0.0.0)** is enabled, and test `curl http://<thor-ip>:8765/health` from your PC.
-- **0 games found after scan:** Confirm **All Files Access** is granted and **ROMs Root Folder** points to the parent directory containing platform folders (e.g. `/storage/emulated/0/ROMs`, or `/storage/<SD-UUID>/ROMs` if stored on microSD).
-- **RetroArch core not detected:** RetroArch stores `.so` cores internally by default unless configured; ThorMCP also inspects `<RetroArch>/playlists/*.lpl` and `<RetroArch>/config/<CoreName>/` automatically once you have opened or scanned a playlist in RetroArch.
+Keep **ThorMCP** open on your **3.92" bottom OLED screen** to watch live MCP requests, uptime, and connected clients while asking your AI assistant to check your backlog, find big games to clear storage, or boot a game straight onto the **top screen**.
 
 ---
 
-## Connecting ThorMCP in Different Platforms & AI Clients
+## Connecting AI Clients
 
-> **Quick tip:** On the ThorMCP **Dashboard**, tap **Copy JSON Config** to copy a pre-filled `mcpServers` block containing your live IP/port and Bearer token (if set).
+> **Quick tip:** On the **Dashboard** tab, tap **Copy JSON Config** to copy a ready-to-paste `mcpServers` block using your handheld's live IP, port, and Bearer token.
 
-ThorMCP exposes two MCP transports on the same port (default `8765`):
+ThorMCP listens on one port (default `8765`) for both transports:
 
-- **Streamable HTTP (Recommended):** `http://<host>:8765/mcp`
-- **Legacy HTTP + SSE:** `http://<host>:8765/sse`
-- **Health Check (no auth required):** `GET http://<host>:8765/health`
+- **Streamable HTTP *(Recommended)*:** `http://<THOR_IP>:8765/mcp`
+- **Legacy HTTP + SSE:** `http://<THOR_IP>:8765/sse`
+- **Health Check *(No auth required)*:** `GET http://<THOR_IP>:8765/health`
 
-Replace `<THOR_IP>` with your handheld's LAN IP shown on the Dashboard (e.g. `192.168.1.42`) — or `127.0.0.1` for apps running on the AYN Thor itself — and replace `YOUR_TOKEN` with your Bearer token (omit the `Authorization` header if you left the token blank).
+Replace `<THOR_IP>` with your handheld's LAN IP shown on the Dashboard (or `127.0.0.1` for apps on the same device), and replace `YOUR_TOKEN` with your Bearer token (omit the `Authorization` header if left blank).
 
 ### 1. Google Antigravity (CLI, App & IDE)
 
 #### Guided Setup Prompt (Paste into a Local Antigravity Session)
 
-Open a **local** Antigravity CLI (`agy`), App, or IDE session on a machine on the same Wi-Fi network as your AYN Thor *(cloud `--remote-agent` sessions run in an isolated VM and cannot reach local LAN IPs)* and paste this prompt so Antigravity walks you through everything interactively:
+Open a **local** Antigravity CLI (`agy`), App, or IDE session on the same Wi-Fi network as your AYN Thor *(cloud `--remote-agent` sessions cannot reach local LAN IPs)* and paste this prompt for interactive step-by-step setup:
 
 ````text
 Please guide me step by step through setting up ThorMCP on my AYN Thor handheld and connecting it as an MCP server in Google Antigravity.
@@ -134,8 +128,9 @@ Stage 1 — App Install & Android Permissions
 - Verify I have completed on-device setup:
   1. Granted All Files Access (`MANAGE_EXTERNAL_STORAGE`) from the Dashboard banner.
   2. Allowed Notifications when enabling the server.
-  3. Set Android Battery Usage for ThorMCP to Unrestricted and kept WakeLock & Wi-Fi Lock enabled in Settings.
-  4. (Optional) Added the ThorMCP Quick Settings Tile or configured Boot Auto-Start.
+  3. Granted Overlay ("Display over other apps") permission from the Dashboard/Settings so remote launches can start emulators immediately while ThorMCP is in the background.
+  4. Set Android Battery Usage for ThorMCP to Unrestricted and kept WakeLock & Wi-Fi Lock enabled in Settings.
+  5. (Optional) Added the ThorMCP Quick Settings Tile or configured Boot Auto-Start.
 
 Stage 2 — Storage Paths & Library Indexing
 - Ask me for (and confirm defaults for):
@@ -143,7 +138,7 @@ Stage 2 — Storage Paths & Library Indexing
   - ROMs root folder — internal storage or microSD `/storage/<SD-UUID>/...` (default: `/storage/emulated/0/ROMs`)
   - RetroArch / Saves root folder (default: `/storage/emulated/0/RetroArch`)
   - Any Custom Emulator Packages (comma-separated Android package IDs) not already in the built-in catalog.
-- Have me tap **Re-index** on the Dashboard and check the **Library** tab to confirm my games, covers, manuals, and save data were indexed cleanly.
+- Have me tap **Re-index** on the Dashboard and check the **Library** tab to confirm my games, covers, manuals, sizes, and save data were indexed cleanly.
 
 Stage 3 — Server Network, Security & Startup
 - Ask my preference for:
@@ -151,7 +146,7 @@ Stage 3 — Server Network, Security & Startup
   - Server Port (default `8765`).
   - Bearer API Token (recommend generating one with the magic-wand button in Settings when binding to LAN).
   - Whether to enable/disable `launch_game_on_device` in Settings.
-- Remind me to tap Save + **Apply Pending Port / Bind (Restart Server)** if changing port or bind settings, then start the server.
+- Remind me to tap **Apply Pending Port / Bind (Restart Server)** if changing port or bind settings, then start the server.
 - Ask me to paste either:
   - My Thor's **LAN MCP URL** (e.g. `http://10.0.0.x:8765/mcp`) and **Bearer Token**, OR
   - The output from **Copy JSON Config** on the ThorMCP Dashboard.
@@ -169,11 +164,11 @@ Stage 5 — Connect ThorMCP to Google Antigravity & Verify Live
   - Workspace `.agents/mcp_config.json`: write the `"mcpServers": { "thormcp": { "serverUrl": "...", "headers": { "Authorization": "Bearer ..." } } }` entry.
 - Verify `thormcp` connects cleanly (`agy mcp list` or `/mcp` showing `✓ connected`).
 - Run live smoke tests across:
-  - `list_installed_emulators`
+  - `list_installed_emulators` (both unfiltered and platform-filtered)
   - `thor://library/stats` and `thor://emulators/installed` resources
-  - A sample `search_local_library` query
+  - `search_local_library` (including `sort_by: "size_desc"`) and `get_local_game_details`
   - `search_external_gamedb` and/or `check_romm_server` (if configured in Stage 4)
-- Report back a clear summary of indexed games, detected emulators, RetroArch cores, and any issues found.
+- Report back a clear summary of indexed games, storage usage, detected emulators, RetroArch cores, and any issues found.
 ````
 
 #### Manual Quick Setup (CLI or `mcp_config.json`)
@@ -187,11 +182,11 @@ agy mcp add --type http \
 # Without Bearer token
 agy mcp add --type http thormcp http://<THOR_IP>:8765/mcp
 
-# Verify registration and check status inside agy with /mcp
+# Verify registration (and check status inside agy with /mcp)
 agy mcp list
 ```
 
-Or edit `~/.gemini/config/mcp_config.json` (global) / `<workspace>/.agents/mcp_config.json` (workspace-local) directly *(use Streamable HTTP `/mcp`; Antigravity requires `serverUrl` or `url` and does not use legacy `/sse`)*:
+Or edit `~/.gemini/config/mcp_config.json` (global) / `.agents/mcp_config.json` (workspace-local) directly *(Antigravity requires Streamable HTTP `/mcp` with `serverUrl` or `url`, not legacy `/sse`)*:
 
 ```json
 {
@@ -210,16 +205,16 @@ Or edit `~/.gemini/config/mcp_config.json` (global) / `<workspace>/.agents/mcp_c
 
 ### 2. Android On-Device AI Clients (Same Device)
 
-For Android AI chat/agent apps installed on the AYN Thor (e.g. **Chatbox**, **ChatterUI**, **Cherry Studio Mobile**, **RikkaHub**, or **Termux**):
+For Android AI apps running directly on the AYN Thor (e.g. **Chatbox**, **ChatterUI**, **Cherry Studio Mobile**, **RikkaHub**, or **Termux**):
 
-- **Transport / Type:** `Streamable HTTP` (or `HTTP` / `SSE` if the app only supports legacy SSE)
-- **URL:** `http://127.0.0.1:8765/mcp` *(or `http://127.0.0.1:8765/sse` for legacy SSE-only clients)*
+- **Transport / Type:** `Streamable HTTP` *(or `SSE` if the app only supports legacy SSE)*
+- **URL:** `http://127.0.0.1:8765/mcp` *(or `http://127.0.0.1:8765/sse`)*
 - **Headers:** `Authorization: Bearer YOUR_TOKEN` *(if enabled)*
 
 ### 3. Claude Code CLI (macOS, Linux, Windows)
 
 ```bash
-# With Bearer token authentication (recommended on LAN)
+# With Bearer token authentication
 claude mcp add --transport http thormcp http://<THOR_IP>:8765/mcp \
   --header "Authorization: Bearer YOUR_TOKEN"
 
@@ -227,11 +222,11 @@ claude mcp add --transport http thormcp http://<THOR_IP>:8765/mcp \
 claude mcp add --transport http thormcp http://<THOR_IP>:8765/mcp
 ```
 
-Verify connection inside Claude Code with `/mcp`.
+Verify inside Claude Code with `/mcp`.
 
 ### 4. Claude Desktop (macOS & Windows)
 
-Claude Desktop's local `claude_desktop_config.json` primarily uses `stdio` entries (while remote connectors in Claude UI require HTTPS). To connect directly over your LAN HTTP without exposing your handheld to the internet, bridge via [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) (requires Node.js 18+):
+Claude Desktop's local `claude_desktop_config.json` uses `stdio` servers (while web connectors require HTTPS). To connect directly over your LAN HTTP without exposing your handheld publicly, bridge via [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) (requires Node.js 18+):
 
 - **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
@@ -254,7 +249,7 @@ Claude Desktop's local `claude_desktop_config.json` primarily uses `stdio` entri
 }
 ```
 
-*(Note the no-space `Authorization:Bearer YOUR_TOKEN` syntax required by `mcp-remote`'s `--header` flag; omit `--header` and the token if auth is disabled, then restart Claude Desktop.)*
+*(Note the no-space `Authorization:Bearer YOUR_TOKEN` format required by `mcp-remote`'s `--header` flag; omit `--header` and the token if auth is disabled, then restart Claude Desktop.)*
 
 ### 5. Cursor (macOS, Linux, Windows)
 
@@ -312,19 +307,19 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 
 ### 8. Cherry Studio / LM Studio / Open WebUI
 
-- **Cherry Studio (Desktop):** *Settings → MCP Servers → Add Server* → Type: **Streamable HTTP (`streamableHttp`)**, URL: `http://<THOR_IP>:8765/mcp`, Request Header `Authorization: Bearer YOUR_TOKEN`.
+- **Cherry Studio (Desktop):** *Settings → MCP Servers → Add Server* → Type: **Streamable HTTP (`streamableHttp`)**, URL: `http://<THOR_IP>:8765/mcp`, Header: `Authorization: Bearer YOUR_TOKEN`.
 - **LM Studio (`~/.lmstudio/mcp.json`):** Use the standard `"mcpServers"` object with `"url": "http://<THOR_IP>:8765/mcp"` and `"headers"`.
-- **Open WebUI:** *Admin Panel → Settings → External Tools* → Add **MCP (Streamable HTTP)** connection pointing to `http://<THOR_IP>:8765/mcp` with **Bearer** auth.
+- **Open WebUI:** *Admin Panel → Settings → External Tools* → Add **MCP (Streamable HTTP)** pointing to `http://<THOR_IP>:8765/mcp` with **Bearer** auth.
 
 ### 9. Cloud AI Clients (ChatGPT Connectors, Claude Web/Mobile)
 
-Cloud-hosted AI clients cannot reach private `192.168.x.x` LAN addresses directly and require a public `https://` endpoint:
+Cloud AI services cannot reach private LAN IPs directly and require HTTPS:
 
-1. **Always set a strong Bearer API Token** in ThorMCP **Settings** before exposing the port outside your LAN.
-2. Expose `http://127.0.0.1:8765` over HTTPS using **Tailscale Funnel** (`tailscale funnel 8765`) or a **Cloudflare Tunnel** (`cloudflared tunnel --url http://127.0.0.1:8765`) running in Termux or a LAN reverse proxy.
-3. Register `https://<your-tunnel-domain>/mcp` with Bearer authentication in your cloud AI client.
+1. **Set a strong Bearer API Token** in ThorMCP **Settings** before exposing the server externally.
+2. Tunnel `http://127.0.0.1:8765` over HTTPS via **Tailscale Funnel** (`tailscale funnel 8765`) or a **Cloudflare Tunnel** (`cloudflared tunnel --url http://127.0.0.1:8765`).
+3. Register `https://<your-tunnel-domain>/mcp` with Bearer auth in your client.
 
-### 10. Inspect & Test with MCP Inspector or `curl`
+### 10. Quick Connection Test (`curl` & MCP Inspector)
 
 ```bash
 # Quick health check
@@ -337,74 +332,50 @@ npx -y @modelcontextprotocol/inspector
 
 ---
 
-## MCP Tools & Resources Reference
+## What You Can Ask & MCP Reference
 
 ### Tools
 
-| Tool | Description | Inputs |
+| Tool | What It Does | Inputs |
 |---|---|---|
-| `search_local_library` | FTS4 search across owned games on the AYN Thor | `query?`, `platform?`, `genre?`, `has_save_data?`, `limit?` |
-| `get_local_game_details` | Full metadata, paths, save timestamps, and compatible emulators | `game_id?`, `title?` |
-| `list_installed_emulators` | Installed standalone emulators and detected RetroArch cores | `platform?` |
-| `search_external_gamedb` | Query IGDB v4 with local & RomM ownership tags | `query`, `platform?`, `genre?`, `similar_to?`, `exclude_owned?` |
-| `check_romm_server` | Query self-hosted RomM `/api/roms` *(active when RomM is configured)* | `query`, `platform?` |
-| `launch_game_on_device` | Launch a local ROM via Android emulator Intent *(toggleable)* | `game_id`, `emulator_package?` |
+| `search_local_library` | Search owned games on your handheld by keyword, platform, genre, or save status; includes per-game disk sizes (`file_size_bytes`, `file_size_mb`) and sorting | `query?`, `platform?`, `genre?`, `has_save_data?`, `sort_by?` (`default`, `size_desc`, `size_asc`, `title`, `last_played`), `limit?` |
+| `get_local_game_details` | Full metadata, ROM path, ROM + save disk usage (`total_disk_bytes`, `total_disk_mb`), cover art/manual paths, save timestamps, and compatible emulators | `game_id?`, `title?` |
+| `list_installed_emulators` | Installed emulators and detected RetroArch cores (returns launchers when unfiltered, or strictly compatible emulators/cores when filtered by `platform`) | `platform?` |
+| `search_external_gamedb` | Query IGDB v4 with platform-aware `OWNED_ON_DEVICE`, `AVAILABLE_ON_ROMM`, and `NOT_OWNED` badges | `query`, `platform?`, `genre?`, `similar_to?`, `exclude_owned?` |
+| `check_romm_server` | Search your home RomM library and cross-check platform ownership *(enabled when RomM is configured)* | `query`, `platform?` |
+| `launch_game_on_device` | Launch a local game in a compatible emulator or RetroArch, or post a tap-to-launch notification if backgrounded without Overlay permission *(toggleable)* | `game_id`, `emulator_package?` |
 
 ### Resources
 
-| URI | MIME Type | Description |
-|---|---|---|
-| `thor://library/stats` | `application/json` | Total games per platform, played vs. backlog counts, and storage usage |
-| `thor://emulators/installed` | `application/json` | Snapshot of detected emulator packages, mapped platforms, and RetroArch cores |
+| URI | Description |
+|---|---|
+| `thor://library/stats` | Total indexed games, played vs. backlog counts, and total/per-platform disk usage (`storage_bytes` & `storage_mb`) |
+| `thor://emulators/installed` | Snapshot of detected emulator/launcher packages, supported platforms, `retroarch_base_path`, and RetroArch cores |
 
 ### Example Prompts
 
+- *"Which 10 games on my AYN Thor use the most disk space (`sort_by=size_desc`)?"*
+- *"How much total storage is Super Mario World using, including save files?"*
 - *"What SNES or GBA RPGs on my AYN Thor have I not started yet (`has_save_data=false`)?"*
-- *"Check `thor://library/stats` and summarize how much storage my PS2 and PSP libraries use."*
-- *"Recommend 5 tactical RPGs on PSP similar to Tactics Ogre via IGDB that I don't already own on my handheld or RomM."*
+- *"Check `thor://library/stats` and summarize how much space my Switch, PS2, and PSP libraries use."*
+- *"Recommend 5 tactical RPGs on PSP similar to Tactics Ogre via IGDB that I don't own on my handheld or RomM."*
 - *"Launch Chrono Trigger on my AYN Thor using RetroArch."*
 
 ---
 
-## Building Locally
+## Troubleshooting
 
-Requirements: JDK 21 (or JDK 17+) and Android SDK (`compileSdk = 36`, `build-tools 35.0.0`).
-
-```bash
-./gradlew testDebugUnitTest
-./gradlew assembleDebug
-```
-
-The debug APK is written to `app/build/outputs/apk/debug/thormcp-v0.1.2-debug.apk`.
+- **Can't reach `http://<thor-ip>:8765/mcp` from PC:** Confirm both devices are on the same Wi-Fi SSID (router client/AP isolation disabled), **Bind LAN (`0.0.0.0`)** is ON, and `curl http://<thor-ip>:8765/health` responds. If you changed Port or Bind settings while running, tap **Apply Pending Port / Bind (Restart Server)**.
+- **`launch_game_on_device` posts a notification instead of opening the game immediately:** Grant **Display over other apps** (Overlay) permission to ThorMCP via the Dashboard banner or Settings (`LAUNCH READY` badge will turn green).
+- **0 games found after scan:** Ensure **All Files Access** is granted and **ROMs Root Folder** points to the parent directory containing system folders (`/storage/emulated/0/ROMs` or `/storage/<SD-UUID>/ROMs`).
+- **RetroArch core not listed:** RetroArch only creates `.so` files in public storage if configured; ThorMCP also detects cores from `<RetroArch>/playlists/*.lpl`, `<RetroArch>/config/<CoreName>/`, and core-named save folders (`Saves/<CoreName>/`) once you have opened or scanned a game in RetroArch.
+- **Twitch error `Redirect URIs must use HTTPS protocol`:** Use `https://localhost` when creating your Twitch Developer app for IGDB.
 
 ---
 
-## Obtainium & GitHub Releases Setup (Maintainers / Forks)
+## Architecture, Building & Contributing
 
-GitHub Actions (`.github/workflows/release.yml`) builds a deterministic signed release APK (`thormcp-v<version>.apk`) on every `v*.*.*` tag push or manual `workflow_dispatch`.
-
-1. **Generate a release keystore once:**
-   ```bash
-   keytool -genkeypair -v \
-     -keystore thormcp-release.jks \
-     -alias thormcp \
-     -keyalg RSA \
-     -keysize 2048 \
-     -validity 10000
-   ```
-2. **Base64-encode it without line wrapping:**
-   - Linux: `base64 -w 0 thormcp-release.jks`
-   - macOS: `base64 -i thormcp-release.jks | tr -d '\n'`
-3. **Add the 4 Repository Secrets** (*Settings → Secrets and variables → Actions*):
-   - `SIGNING_KEYSTORE_BASE64`
-   - `KEYSTORE_PASSWORD`
-   - `KEY_ALIAS`
-   - `KEY_PASSWORD`
-4. **Tag and push a release:**
-   ```bash
-   git tag -a v0.1.0 -m "ThorMCP v0.1.0"
-   git push origin v0.1.0
-   ```
+For system diagrams, database/indexing internals, package details, local Gradle build & unit-test commands, and GitHub Actions release signing instructions for maintainers/forks, see **[Technical Architecture & Development Guide](docs/ARCHITECTURE.md)**.
 
 ---
 
