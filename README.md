@@ -101,9 +101,83 @@ Keep **ThorMCP** open on your **3.92" bottom OLED screen** to watch live MCP req
 
 ---
 
+## 24/7 Offline & Multi-Device Mode (Docker Companion: ThorMCP-Hub)
+
+Running a single handheld locally is great while the device is awake on your desk. When you want **24/7 availability** or **more than one Android handheld**, pair ThorMCP with **[ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub)** — a lightweight Python Docker service that runs continuously on your homelab or NAS:
+
+- **24/7 Offline Library Access:** Query all of your indexed games, saves, per-game disk sizes, and emulators even while your AYN Thor is powered off or in sleep mode.
+- **Unified Multi-Device Aggregation:** Sync multiple Android handhelds (`AYN Thor`, `Odin 2`, `Retroid Pocket`, etc.) into one Hub endpoint (`search_local_library`, `get_local_game_details`, `other_device_copies`, `owned_devices`, or filter any call by `device_id`).
+- **Live Launch Proxying with Graceful Offline Handling:** When your handheld is awake on Wi-Fi, `launch_game_on_device` through the Hub transparently forwards to your handheld and boots the game; when asleep, it returns a clean `device_offline` status instead of timing out.
+- **Direct 24/7 IGDB & RomM Lookups:** Run `search_external_gamedb` and `check_romm_server` on the homelab 24/7 with multi-device ownership cross-checks.
+
+### How Your Handheld & Docker Hub Find Each Other
+
+1. Deploy **ThorMCP-Hub** at a stable homelab IP or HTTPS hostname (e.g. `http://192.168.1.50:8765` or `https://thormcp.home.example.org`) and enter that URL once in **ThorMCP → Settings → HOME HUB SYNC (MULTI-DEVICE)**.
+2. Whenever ThorMCP syncs (automatically after library scans or when tapping **Sync Now** / Dashboard **Sync Hub**), it pushes a gzipped snapshot containing its `device_id`, `device_name`, and current Wi-Fi `lan_mcp_url` (`http://<wifi-ip>:8765/mcp`).
+3. The Hub stores that address for background `/health` checks, on-demand pull syncs (`sync_device_now`), and live launch proxying — automatically tracking Wi-Fi DHCP IP changes without requiring mDNS/multicast.
+
+### Quick Docker Compose Setup
+
+Create a `docker-compose.yml` + `.env` on your Docker host (using the prebuilt multi-arch `linux/amd64` + `linux/arm64` image) and grant write ownership to container UID/GID `999:999`:
+
+```bash
+mkdir -p thormcp-hub/data && cd thormcp-hub
+sudo chown -R 999:999 data
+cat > .env <<'EOF'
+HUB_PORT=8765
+HUB_BEARER_TOKEN=your-secret-hub-bearer-token
+HUB_SYNC_TOKEN=your-secret-hub-sync-token
+ALLOWED_HOSTS=*
+EOF
+```
+
+```yaml
+# docker-compose.yml
+services:
+  thormcp-hub:
+    image: ghcr.io/bboti86/thormcp-hub:latest
+    container_name: thormcp-hub
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data
+```
+
+```bash
+docker compose up -d
+curl -s http://127.0.0.1:8765/health
+```
+
+> **Homelab Stack (Docker Swarm, NFS, Traefik v3 & Authentik ForwardAuth):** See **[ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub)** and its ready-to-use [`docker-compose.swarm.yml`](https://github.com/bboti86/ThorMCP-Hub/blob/main/docker-compose.swarm.yml). Keep SQLite single-writer with `replicas: 1` + `update_config.order: stop-first`, set `HUB_SQLITE_JOURNAL_MODE=DELETE` if `/data` sits on NFS, set Traefik `flushinterval=-1` on Streamable HTTP/SSE routes, and bypass Authentik ForwardAuth on `^/(mcp|sse|messages|api/sync|api/devices|health)(/.*)?$`.
+
+### Enabling Live Remote Launches & Pull Sync (Hub → Handheld)
+
+If you set a Bearer API Token on your handheld (recommended on LAN), register that handheld token on the Hub using its zero-restart live API (persisted in SQLite):
+
+```bash
+curl -X PUT https://thormcp.home.example.org/api/devices/<device_id>/token \
+  -H "Authorization: Bearer YOUR_HUB_SYNC_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"bearer_token":"YOUR_HANDHELD_BEARER_TOKEN"}'
+```
+
+*(Alternatively, set `DEVICE_TOKENS_JSON={"<device_id>":"YOUR_HANDHELD_BEARER_TOKEN"}` in the Hub's `.env`.)*
+
+### Pairing Your Handheld
+
+1. Open **ThorMCP → Settings → HOME HUB SYNC (MULTI-DEVICE)**.
+2. Set a friendly **Device Name** (e.g. `AYN Thor`), verify your auto-generated unique **Device ID**, enter your **ThorMCP-Hub Base URL** (`http://192.168.1.50:8765` or `https://thormcp.home.example.org`), and paste your **Hub Sync / Bearer Token**.
+3. Keep **Auto-Sync After Index** enabled so compressed snapshot updates push automatically whenever your library changes.
+4. Tap **Test Connection**, then tap **Sync Now** (or use **Sync Hub** on the **Dashboard**, where status badges show `HUB READY`, `HUB SYNCING`, `HUB SYNCED`, or `HUB ERROR`).
+
+---
+
 ## Connecting AI Clients
 
-> **Quick tip:** On the **Dashboard** tab, tap **Copy JSON Config** to copy a ready-to-paste `mcpServers` block using your handheld's live IP, port, and Bearer token.
+> **Quick tip:** On the **Dashboard** tab, tap **Copy JSON Config** to copy a ready-to-paste `mcpServers` block using your handheld's live IP, port, and Bearer token. All client configs below work identically against **ThorMCP-Hub** (`http://<HOMELAB_IP>:8765/mcp` or `https://thormcp.home.example.org/mcp` using `HUB_BEARER_TOKEN`).
 
 ThorMCP listens on one port (default `8765`) for both transports:
 
@@ -111,13 +185,13 @@ ThorMCP listens on one port (default `8765`) for both transports:
 - **Legacy HTTP + SSE:** `http://<THOR_IP>:8765/sse`
 - **Health Check *(No auth required)*:** `GET http://<THOR_IP>:8765/health`
 
-Replace `<THOR_IP>` with your handheld's LAN IP shown on the Dashboard (or `127.0.0.1` for apps on the same device), and replace `YOUR_TOKEN` with your Bearer token (omit the `Authorization` header if left blank).
+Replace `<THOR_IP>` with your handheld's LAN IP shown on the Dashboard (or `127.0.0.1` for apps on the same device), and replace `YOUR_TOKEN` with your Bearer token (omit the `Authorization` header if left blank). If connecting via `ThorMCP-Hub`, replace the URL and token with your Hub endpoint and `HUB_BEARER_TOKEN`.
 
 ### 1. Google Antigravity (CLI, App & IDE)
 
 #### Guided Setup Prompt (Paste into a Local Antigravity Session)
 
-Open a **local** Antigravity CLI (`agy`), App, or IDE session on the same Wi-Fi network as your AYN Thor *(cloud `--remote-agent` sessions cannot reach local LAN IPs)* and paste this prompt for interactive step-by-step setup:
+Open a **local** Antigravity CLI (`agy`), App, or IDE session on the same Wi-Fi network as your AYN Thor *(cloud `--remote-agent` sessions cannot reach local LAN IPs unless routed through `ThorMCP-Hub` over HTTPS)* and paste this prompt for interactive step-by-step setup:
 
 ````text
 Please guide me step by step through setting up ThorMCP on my AYN Thor handheld and connecting it as an MCP server in Google Antigravity.
@@ -153,24 +227,25 @@ Stage 3 — Server Network, Security & Startup
   - Whether to enable/disable `launch_game_on_device` in Settings.
 - Remind me to tap **Apply Pending Port / Bind (Restart Server)** if changing port or bind settings, then start the server.
 - Ask me to paste either:
-  - My Thor's **LAN MCP URL** (e.g. `http://10.0.0.x:8765/mcp`) and **Bearer Token**, OR
+  - My Thor's **LAN MCP URL** (e.g. `http://192.168.1.42:8765/mcp`) and **Bearer Token**, OR
   - The output from **Copy JSON Config** on the ThorMCP Dashboard.
 
-Stage 4 — Optional External Integrations (IGDB & RomM)
-- Ask if I want to enable **IGDB API v4** (`search_external_gamedb`) and/or a self-hosted **RomM** server (`check_romm_server`):
+Stage 4 — Optional External Integrations (IGDB, RomM & ThorMCP-Hub)
+- Ask if I want to enable **IGDB API v4** (`search_external_gamedb`), a self-hosted **RomM** server (`check_romm_server`), and/or **ThorMCP-Hub** (24/7 Docker companion for offline + multi-device queries):
   - If IGDB is wanted: guide me through enabling 2FA on Twitch, creating a **Confidential** app at `https://dev.twitch.tv/console` with OAuth Redirect URL `https://localhost` (Twitch requires `https://`), pasting Client ID + Client Secret into ThorMCP Settings, and tapping **Test Connection**.
   - If RomM is wanted: ask for/guide me to enter my RomM Base URL plus Username/Password or OAuth2 Bearer Token in ThorMCP Settings and tap **Test Connection**.
+  - If ThorMCP-Hub is wanted: ask for my Hub Base URL (`http://<homelab-ip>:8765` or `https://<hub-domain>`) and `HUB_SYNC_TOKEN` (plus Device Name/ID in **Settings → HOME HUB SYNC**), tap **Test Connection** + **Sync Now**, and optionally register my handheld's Bearer token on the Hub (`PUT /api/devices/<device_id>/token`) so pull sync and live launch proxying work end-to-end.
 
 Stage 5 — Connect ThorMCP to Google Antigravity & Verify Live
-- Ask whether I want ThorMCP registered **globally** (`~/.gemini/config/mcp_config.json`) or **workspace-only** (`.agents/mcp_config.json`).
-- First verify network reachability with `curl -s http://<THOR_IP>:<PORT>/health` (troubleshooting same Wi-Fi SSID / router AP isolation / Bind LAN if unreachable).
+- Ask whether I want Antigravity connected directly to my handheld (`http://<THOR_IP>:<PORT>/mcp`) or to **ThorMCP-Hub** (`https://<HUB_DOMAIN>/mcp` / `http://<HOMELAB_IP>:8765/mcp`), and whether to register it **globally** (`~/.gemini/config/mcp_config.json`) or **workspace-only** (`.agents/mcp_config.json`).
+- First verify network reachability with `curl -s http://<TARGET_HOST>/health` (troubleshooting same Wi-Fi SSID / router AP isolation / Bind LAN if unreachable).
 - Register the Streamable HTTP endpoint (`/mcp`, NOT legacy `/sse`):
-  - Global via CLI: `agy mcp add --type http -H "Authorization: Bearer <TOKEN>" thormcp http://<THOR_IP>:<PORT>/mcp` (omit `-H` if Bearer auth is blank), OR
+  - Global via CLI: `agy mcp add --type http -H "Authorization: Bearer <TOKEN>" thormcp <MCP_URL>` (omit `-H` if Bearer auth is blank), OR
   - Workspace `.agents/mcp_config.json`: write the `"mcpServers": { "thormcp": { "serverUrl": "...", "headers": { "Authorization": "Bearer ..." } } }` entry.
 - Verify `thormcp` connects cleanly (`agy mcp list` or `/mcp` showing `✓ connected`).
 - Run live smoke tests across:
   - `list_installed_emulators` (both unfiltered and platform-filtered)
-  - `thor://library/stats` and `thor://emulators/installed` resources
+  - `thor://library/stats` and `thor://emulators/installed` resources (plus `thor://devices` / `list_devices` if using ThorMCP-Hub)
   - `search_local_library` (including `sort_by: "size_desc"`) and `get_local_game_details`
   - `search_external_gamedb` and/or `check_romm_server` (if configured in Stage 4)
 - Report back a clear summary of indexed games, storage usage, detected emulators, RetroArch cores, and any issues found.
@@ -320,9 +395,11 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 
 Cloud AI services cannot reach private LAN IPs directly and require HTTPS:
 
-1. **Set a strong Bearer API Token** in ThorMCP **Settings** before exposing the server externally.
-2. Tunnel `http://127.0.0.1:8765` over HTTPS via **Tailscale Funnel** (`tailscale funnel 8765`) or a **Cloudflare Tunnel** (`cloudflared tunnel --url http://127.0.0.1:8765`).
-3. Register `https://<your-tunnel-domain>/mcp` with Bearer auth in your client.
+- **Recommended (24/7, No Handheld Port Exposure):** Deploy **[ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub)** behind **Traefik HTTPS** (see `docker-compose.swarm.yml`) with a strong `HUB_BEARER_TOKEN`, and register `https://<your-hub-domain>/mcp`. Your handheld only pushes updates to the Hub on your LAN and does not need to stay awake or be tunneled directly.
+- **Direct Handheld Tunnel:** If connecting straight to the handheld without the Hub:
+  1. **Set a strong Bearer API Token** in ThorMCP **Settings** before exposing the server externally.
+  2. Tunnel `http://127.0.0.1:8765` over HTTPS via **Tailscale Funnel** (`tailscale funnel 8765`) or a **Cloudflare Tunnel** (`cloudflared tunnel --url http://127.0.0.1:8765`).
+  3. Register `https://<your-tunnel-domain>/mcp` with Bearer auth in your client.
 
 ### 10. Quick Connection Test (`curl` & MCP Inspector)
 
@@ -375,6 +452,9 @@ npx -y @modelcontextprotocol/inspector
 - **0 games found after scan:** Ensure **All Files Access** is granted and **ROMs Root Folder** points to the parent directory containing system folders (`/storage/emulated/0/ROMs` or `/storage/<SD-UUID>/ROMs`).
 - **RetroArch core not listed:** RetroArch only creates `.so` files in public storage if configured; ThorMCP also detects cores from `<RetroArch>/playlists/*.lpl`, `<RetroArch>/config/<CoreName>/`, and core-named save folders (`Saves/<CoreName>/`) once you have opened or scanned a game in RetroArch.
 - **Twitch error `Redirect URIs must use HTTPS protocol`:** Use `https://localhost` when creating your Twitch Developer app for IGDB.
+- **`HUB ERROR` or HTML redirect (`302`) during Home Hub Sync:** Verify **Hub Sync / Bearer Token** matches `HUB_SYNC_TOKEN` (or `HUB_BEARER_TOKEN` if unset), and ensure any reverse proxy / Authentik ForwardAuth bypasses `/api/sync`, `/api/devices`, `/mcp`, `/sse`, `/messages`, and `/health`.
+- **Hub pull sync (`sync_device_now`) or remote launch proxy returns `401 Unauthorized`:** Register your handheld's local Bearer token on `ThorMCP-Hub` via `PUT /api/devices/<device_id>/token` (or `DEVICE_TOKENS_JSON`).
+- **`launch_game_on_device` via Hub returns `device_offline`:** Expected whenever the handheld is asleep, powered off, or ThorMCP is stopped; library, save, IGDB, and RomM tools on the Hub remain available 24/7.
 
 ---
 
