@@ -63,7 +63,9 @@ class LibraryIndexer(
         val startMs = System.currentTimeMillis()
         val settings = settingsRepository.getCurrentSettings()
         val romsRoot = File(settings.romsRootPath)
-        val assetsRoot = File(settings.retroHraiAssetsPath)
+        val assetRoots = settings.frontendAssetsPathList
+            .map { File(it) }
+            .filter { it.exists() && it.isDirectory }
         val savesRoot = File(settings.savesRootPath)
 
         val romFiles = mutableListOf<DiscoveredRom>()
@@ -110,9 +112,9 @@ class LibraryIndexer(
             }
         }
 
-        // Load metadata maps from RetroHrai assets, ROM folders, and RetroArch playlists
+        // Load metadata maps from frontend asset folders (RetroHrai!, ES-DE, Pegasus, LaunchBox, Daijisho), ROM folders, and RetroArch playlists
         val metadataIndex = MetadataIndex()
-        if (assetsRoot.exists() && assetsRoot.isDirectory) {
+        for (assetsRoot in assetRoots) {
             loadMetadataFromDirectory(assetsRoot, assetsRoot, metadataIndex, depth = 0, maxDepth = 4)
         }
         if (romsRoot.exists() && romsRoot.isDirectory) {
@@ -150,18 +152,20 @@ class LibraryIndexer(
             val coverArtPath = resolveRelativeAsset(
                 rawPath = meta?.coverArtPath,
                 romFile = rom.file,
-                assetsRoot = assetsRoot,
+                assetRoots = assetRoots,
                 platform = rom.platform,
                 defaultSubdirs = listOf("covers", "boxart", "images", "media"),
                 extensions = listOf("png", "jpg", "jpeg", "webp"),
+                isManual = false,
             )
             val manualPdfPath = resolveRelativeAsset(
                 rawPath = meta?.manualPdfPath,
                 romFile = rom.file,
-                assetsRoot = assetsRoot,
+                assetRoots = assetRoots,
                 platform = rom.platform,
                 defaultSubdirs = listOf("manuals", "docs"),
                 extensions = listOf("pdf"),
+                isManual = true,
             )
 
             val latestSaveMs = matchedSaves.maxOfOrNull { it.modifiedAt }
@@ -275,6 +279,8 @@ class LibraryIndexer(
         if (depth > maxDepth) return
         val children = dir.listFiles() ?: return
         val platformHint = inferPlatformFromMetadataDir(dir, rootDir)
+        val inLaunchBoxPlatformsDir = dir.name.equals("platforms", ignoreCase = true) &&
+            dir.parentFile?.name.equals("data", ignoreCase = true)
 
         for (child in children) {
             if (child.isDirectory) {
@@ -286,8 +292,29 @@ class LibraryIndexer(
                 when {
                     lowerName == "gamelist.xml" || lowerName.endsWith("_gamelist.xml") -> {
                         val content = runCatching { child.readText() }.getOrNull() ?: continue
-                        val parsed = runCatching { GamelistXmlParser.parse(content, platformHint) }
-                            .getOrDefault(emptyList())
+                        val parsed = runCatching {
+                            GamelistXmlParser.parse(content, platformHint, sourceLabel = child.name)
+                        }.getOrDefault(emptyList())
+                        parsed.forEach { index.add(it, child.parentFile) }
+                    }
+                    inLaunchBoxPlatformsDir && lowerName.endsWith(".xml") -> {
+                        val content = runCatching { child.readText() }.getOrNull() ?: continue
+                        val filePlatformHint = PlatformCatalog.findBySlugOrAlias(child.nameWithoutExtension)?.slug
+                            ?: platformHint
+                        val parsed = runCatching {
+                            GamelistXmlParser.parse(
+                                xmlContent = content,
+                                platformHint = filePlatformHint,
+                                sourceLabel = "launchbox:${child.name}",
+                            )
+                        }.getOrDefault(emptyList())
+                        parsed.forEach { index.add(it, child.parentFile) }
+                    }
+                    lowerName == "metadata.pegasus.txt" || lowerName == "metadata.txt" -> {
+                        val content = runCatching { child.readText() }.getOrNull() ?: continue
+                        val parsed = runCatching {
+                            PegasusMetadataParser.parse(content, platformHint, sourceLabel = child.name)
+                        }.getOrDefault(emptyList())
                         parsed.forEach { index.add(it, child.parentFile) }
                     }
                     lowerName.endsWith(".json") && !lowerName.endsWith(".lpl") -> {
@@ -327,44 +354,129 @@ class LibraryIndexer(
     private fun resolveRelativeAsset(
         rawPath: String?,
         romFile: File,
-        assetsRoot: File,
+        assetRoots: List<File>,
         platform: String,
         defaultSubdirs: List<String>,
         extensions: List<String>,
+        isManual: Boolean,
     ): String? {
         if (!rawPath.isNullOrBlank()) {
             val direct = File(rawPath)
             if (direct.isAbsolute && direct.exists()) return direct.absolutePath
 
             val cleaned = rawPath.removePrefix("./")
-            val candidates = listOfNotNull(
-                romFile.parentFile?.let { File(it, cleaned) },
-                File(assetsRoot, "$platform/$cleaned"),
-                File(assetsRoot, cleaned),
-            )
-            candidates.firstOrNull { it.exists() && it.isFile }?.let { return it.absolutePath }
+            val directCandidates = buildList {
+                romFile.parentFile?.let { add(File(it, cleaned)) }
+                for (root in assetRoots) {
+                    add(File(root, "$platform/$cleaned"))
+                    add(File(root, cleaned))
+                }
+            }
+            directCandidates.firstOrNull { it.exists() && it.isFile }?.let { return it.absolutePath }
         }
 
-        // Conventional local fallback (e.g. RetroHrai/<platform>/covers/<romStem>.png or <romDir>/manuals/<romStem>.pdf)
         val stem = RomFilenameNormalizer.stripExtension(romFile.name)
         val cleanStem = RomFilenameNormalizer.cleanDisplayTitle(romFile.name)
+        val stemCandidates = listOf(stem, cleanStem, "$stem-01", "$cleanStem-01").distinct()
+
+        // 1. ES-DE downloaded_media/<platform>/{covers,3dboxes,miximages,manuals,...}
+        val esdeSubdirs = if (isManual) {
+            listOf("manuals")
+        } else {
+            listOf("covers", "3dboxes", "miximages", "boxfront", "screenshots", "titlescreens")
+        }
+        for (root in assetRoots) {
+            val esdeDir = File(root, "downloaded_media/$platform")
+            if (esdeDir.isDirectory) {
+                findMatchingAssetInSubdirs(esdeDir, esdeSubdirs, stemCandidates, extensions)?.let { return it }
+            }
+        }
+
+        // 2. LaunchBox Images/<Platform>/{Box - Front,...} or Manuals/<Platform>
+        val lbSubdirs = if (isManual) {
+            emptyList()
+        } else {
+            listOf("Box - Front", "Box - 3D", "Clear Logo", "Screenshot - Gameplay")
+        }
+        val lbCategoryName = if (isManual) "Manuals" else "Images"
+        for (root in assetRoots) {
+            val lbBase = File(root, lbCategoryName)
+            if (!lbBase.isDirectory) continue
+            val platformFolders = lbBase.listFiles { f ->
+                f.isDirectory && PlatformCatalog.findBySlugOrAlias(f.name)?.slug == platform
+            }.orEmpty()
+            for (platformFolder in platformFolders) {
+                if (isManual) {
+                    findMatchingAssetInDir(platformFolder, stemCandidates, extensions)?.let { return it }
+                } else {
+                    findMatchingAssetInSubdirs(platformFolder, lbSubdirs, stemCandidates, extensions)?.let { return it }
+                }
+            }
+        }
+
+        // 3. Pegasus per-game media layout (<romDir>/media/<gameName>/boxFront.*)
+        val pegasusTargetNames = if (isManual) {
+            listOf("manual")
+        } else {
+            listOf("boxfront", "cover", "poster", "screenshot", "tile")
+        }
+        romFile.parentFile?.let { romDir ->
+            for (folderName in listOf(stem, cleanStem).distinct()) {
+                val gameMediaDir = File(romDir, "media/$folderName")
+                if (!gameMediaDir.isDirectory) continue
+                val mediaFiles = gameMediaDir.listFiles { f -> f.isFile }.orEmpty()
+                for (targetBase in pegasusTargetNames) {
+                    mediaFiles.firstOrNull { f ->
+                        f.nameWithoutExtension.equals(targetBase, ignoreCase = true) &&
+                            extensions.any { ext -> f.extension.equals(ext, ignoreCase = true) }
+                    }?.let { return it.absolutePath }
+                }
+            }
+        }
+
+        // 4. Conventional RetroHrai / sibling folder fallback
         val searchRoots = buildList {
-            if (assetsRoot.exists()) {
-                add(File(assetsRoot, platform))
-                add(assetsRoot)
+            for (root in assetRoots) {
+                add(File(root, platform))
+                add(root)
             }
             romFile.parentFile?.let { add(it) }
         }
         for (base in searchRoots) {
-            for (subdir in defaultSubdirs) {
-                val folder = File(base, subdir)
-                if (!folder.isDirectory) continue
-                for (candidateStem in listOf(stem, cleanStem)) {
-                    for (ext in extensions) {
-                        val file = File(folder, "$candidateStem.$ext")
-                        if (file.exists() && file.isFile) return file.absolutePath
-                    }
-                }
+            findMatchingAssetInSubdirs(base, defaultSubdirs, listOf(stem, cleanStem).distinct(), extensions)?.let {
+                return it
+            }
+        }
+        return null
+    }
+
+    private fun findMatchingAssetInSubdirs(
+        baseDir: File,
+        subdirs: List<String>,
+        stems: List<String>,
+        extensions: List<String>,
+    ): String? {
+        for (subdir in subdirs) {
+            val folder = File(baseDir, subdir)
+            if (!folder.isDirectory) continue
+            findMatchingAssetInDir(folder, stems, extensions)?.let { return it }
+            // Check 1-level region subfolders (e.g. LaunchBox Box - Front/North America/)
+            folder.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }?.forEach { regionDir ->
+                findMatchingAssetInDir(regionDir, stems, extensions)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findMatchingAssetInDir(
+        folder: File,
+        stems: List<String>,
+        extensions: List<String>,
+    ): String? {
+        for (candidateStem in stems) {
+            for (ext in extensions) {
+                val file = File(folder, "$candidateStem.$ext")
+                if (file.exists() && file.isFile) return file.absolutePath
             }
         }
         return null

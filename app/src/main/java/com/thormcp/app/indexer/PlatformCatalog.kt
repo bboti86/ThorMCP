@@ -23,7 +23,14 @@ object PlatformCatalog {
         PlatformInfo(
             slug = "snes",
             displayName = "Super Nintendo",
-            aliases = setOf("snes", "sfc", "superfamicom", "super nintendo", "super nes"),
+            aliases = setOf(
+                "snes",
+                "sfc",
+                "superfamicom",
+                "super nintendo",
+                "super nes",
+                "super nintendo entertainment system",
+            ),
             igdbPlatformIds = listOf(19, 58),
             extensions = setOf("sfc", "smc", "fig", "swc", "bs", "zip", "7z"),
         ),
@@ -289,12 +296,33 @@ object PlatformCatalog {
         "cheats",
     )
 
+    private val vendorPrefixes = listOf(
+        "nintendo ",
+        "sony ",
+        "sega ",
+        "microsoft ",
+        "nec ",
+        "snk ",
+    )
+
     fun findBySlugOrAlias(raw: String?): PlatformInfo? {
         val cleaned = raw?.trim()?.lowercase()?.replace('_', ' ') ?: return null
         if (cleaned.isEmpty()) return null
         aliasMap[cleaned]?.let { return it }
         val compact = cleaned.replace(" ", "").replace("-", "")
-        return aliasMap[compact]
+        aliasMap[compact]?.let { return it }
+
+        for (prefix in vendorPrefixes) {
+            if (cleaned.startsWith(prefix)) {
+                val stripped = cleaned.removePrefix(prefix).trim()
+                if (stripped.isNotEmpty()) {
+                    aliasMap[stripped]?.let { return it }
+                    val strippedCompact = stripped.replace(" ", "").replace("-", "")
+                    aliasMap[strippedCompact]?.let { return it }
+                }
+            }
+        }
+        return null
     }
 
     fun normalizePlatform(raw: String?): String {

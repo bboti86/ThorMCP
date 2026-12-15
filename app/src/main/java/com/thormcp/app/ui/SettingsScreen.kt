@@ -5,8 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,8 +71,16 @@ import com.thormcp.app.ui.theme.ThorAmber
 import com.thormcp.app.ui.theme.ThorCyan
 import com.thormcp.app.ui.theme.ThorEmerald
 import com.thormcp.app.ui.theme.ThorRose
+import com.thormcp.app.ui.theme.ThorSurfaceElevated
 import com.thormcp.app.ui.theme.ThorTextSecondary
 
+internal fun formatVersionTag(versionName: String): String {
+    val trimmed = versionName.trim()
+    if (trimmed.isEmpty() || trimmed.equals("unknown", ignoreCase = true)) return ""
+    return if (trimmed.startsWith("v", ignoreCase = true)) trimmed else "v$trimmed"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -99,6 +112,7 @@ fun SettingsScreen(
     var rommToken by remember(settings.rommApiToken) { mutableStateOf(settings.rommApiToken) }
 
     var showSecrets by remember { mutableStateOf(false) }
+    var showAllEmulators by remember { mutableStateOf(false) }
 
     var activePickerTarget by remember { mutableStateOf<String?>(null) }
     val folderPicker = rememberLauncherForActivityResult(
@@ -149,7 +163,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 PathPickerField(
-                    label = "RetroHrai! Assets Folder",
+                    label = "Frontend Assets / Metadata Folder(s)",
                     value = assetsPath,
                     onValueChange = {
                         assetsPath = it
@@ -160,6 +174,63 @@ fun SettingsScreen(
                         folderPicker.launch(null)
                     },
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Supports RetroHrai!, ES-DE, Pegasus, LaunchBox, Daijishō (comma-separated for multiple)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ThorTextSecondary,
+                )
+                Spacer(Modifier.height(4.dp))
+                val frontendPresets = listOf(
+                    "RetroHrai" to "/storage/emulated/0/RetroHrai",
+                    "ES-DE" to "/storage/emulated/0/ES-DE",
+                    "LaunchBox" to "/storage/emulated/0/LaunchBox",
+                    "Pegasus" to "/storage/emulated/0/Pegasus",
+                    "Daijisho" to "/storage/emulated/0/Daijisho",
+                )
+                val configuredAssetPaths = assetsPath
+                    .split(',', '\n', ';')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for ((presetName, presetPath) in frontendPresets) {
+                        val isActive = configuredAssetPaths.any { it.equals(presetPath, ignoreCase = true) }
+                        Surface(
+                            color = if (isActive) ThorCyan.copy(alpha = 0.16f) else ThorSurfaceElevated,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isActive) ThorCyan.copy(alpha = 0.65f) else ThorTextSecondary.copy(alpha = 0.35f),
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    val updatedList = if (isActive) {
+                                        if (configuredAssetPaths.size > 1) {
+                                            configuredAssetPaths.filterNot { it.equals(presetPath, ignoreCase = true) }
+                                        } else {
+                                            configuredAssetPaths
+                                        }
+                                    } else {
+                                        configuredAssetPaths + presetPath
+                                    }
+                                    val joined = updatedList.distinct().joinToString(", ")
+                                    assetsPath = joined
+                                    onUpdateSettings { s -> s.copy(retroHraiAssetsPath = joined) }
+                                },
+                        ) {
+                            Text(
+                                text = if (isActive) "✓ $presetName" else "+ $presetName",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isActive) ThorCyan else ThorTextSecondary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 PathPickerField(
                     label = "ROMs Root Folder",
@@ -488,19 +559,50 @@ fun SettingsScreen(
                         }
                     },
                 )
-                val emuCount = emulatorSnapshot?.installedEmulators?.size ?: 0
-                val coreCount = emulatorSnapshot?.retroArchCores?.size ?: 0
+                val installed = emulatorSnapshot?.installedEmulators.orEmpty()
+                val cores = emulatorSnapshot?.retroArchCores.orEmpty()
+                val launcherCount = installed.count { it.category == "launcher" }
+                val emuOnlyCount = installed.size - launcherCount
                 Text(
-                    text = "$emuCount packages detected • $coreCount RetroArch cores found",
+                    text = "$emuOnlyCount emulators • $launcherCount frontends • ${cores.size} RetroArch cores",
                     style = MaterialTheme.typography.bodySmall,
                     color = ThorCyan,
                 )
-                emulatorSnapshot?.installedEmulators?.take(10)?.forEach { emu ->
+                val visibleEmulators = if (showAllEmulators) installed else installed.take(10)
+                visibleEmulators.forEach { emu ->
+                    val ver = formatVersionTag(emu.versionName)
+                    val roleTag = if (emu.category == "launcher") " [Frontend]" else ""
+                    val versionSuffix = if (ver.isNotEmpty()) " $ver" else ""
                     Text(
-                        text = "• ${emu.displayName} (${emu.packageName}) v${emu.versionName}",
+                        text = "• ${emu.displayName}$roleTag (${emu.packageName})$versionSuffix",
                         style = MaterialTheme.typography.labelSmall,
                         color = ThorTextSecondary,
                     )
+                }
+                if (cores.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    val visibleCores = if (showAllEmulators) cores else cores.take(8)
+                    val moreCores = if (!showAllEmulators && cores.size > 8) " (+${cores.size - 8} more)" else ""
+                    Text(
+                        text = "Cores: ${visibleCores.joinToString(", ") { it.coreName }}$moreCores",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ThorEmerald,
+                    )
+                }
+                if (installed.size > 10 || cores.size > 8) {
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { showAllEmulators = !showAllEmulators },
+                        border = BorderStroke(1.dp, ThorCyan.copy(alpha = 0.45f)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text(
+                            text = if (showAllEmulators) "Show fewer" else "Show all (${installed.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ThorCyan,
+                        )
+                    }
                 }
             }
         }

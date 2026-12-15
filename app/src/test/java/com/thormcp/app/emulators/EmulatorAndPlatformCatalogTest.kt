@@ -2,6 +2,7 @@ package com.thormcp.app.emulators
 
 import com.thormcp.app.indexer.PlatformCatalog
 import com.thormcp.app.ui.buildMcpClientConfigJson
+import com.thormcp.app.ui.formatVersionTag
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,8 +22,9 @@ class EmulatorAndPlatformCatalogTest {
     }
 
     @Test
-    fun `all newly added emulator and launcher package IDs map to expected platforms`() {
+    fun `all newly added emulator, native runner, and frontend package IDs map to expected platforms`() {
         val expectedPackages = mapOf(
+            "dev.nxnative.android.peanuts" to setOf("switch"),
             "aenu.aps3e" to setOf("ps3"),
             "aenu.aps3e.premium" to setOf("ps3"),
             "com.nanodata.armsx" to setOf("psx"),
@@ -41,6 +43,24 @@ class EmulatorAndPlatformCatalogTest {
             "io.navivani.swiff" to setOf("flash"),
             "dev.igawa6.edenduo" to setOf("switch"),
             "com.nendo.argosy" to emptySet(),
+            "org.es_de.frontend" to emptySet(),
+            "org.es_de.frontend.galaxy" to emptySet(),
+            "com.magneticchen.daijishou" to emptySet(),
+            "com.radikal.gamelauncher" to emptySet(),
+            "com.unbrokensoftware.launchbox" to emptySet(),
+            "org.pegasus_frontend.android" to emptySet(),
+            "com.retroloungelab.resetcollection" to emptySet(),
+            "net.floatingpoint.android.arcturus" to emptySet(),
+            "rip.moth.cocoonshell" to emptySet(),
+            "com.iisulauncher" to emptySet(),
+            "com.k2.consolelauncher" to emptySet(),
+            "dev.cannoli.scorza" to emptySet(),
+            "com.neogamelab.neostation" to emptySet(),
+            "com.quiverlauncher.app" to emptySet(),
+            "com.ruby.wavelauncher" to emptySet(),
+            "fyi.slot.konkr" to emptySet(),
+            "com.zneko.launcher" to emptySet(),
+            "org.retroshelf.app" to emptySet(),
         )
 
         for ((packageName, expectedPlatforms) in expectedPackages) {
@@ -51,7 +71,7 @@ class EmulatorAndPlatformCatalogTest {
     }
 
     @Test
-    fun `new platforms normalize aliases, map IGDB IDs, and infer from extensions`() {
+    fun `new platforms and vendor-prefixed names normalize aliases, map IGDB IDs, and infer from extensions`() {
         assertEquals("ps3", PlatformCatalog.normalizePlatform("PlayStation 3"))
         assertEquals("xbox", PlatformCatalog.normalizePlatform("OG Xbox"))
         assertEquals("xbox360", PlatformCatalog.normalizePlatform("Xbox 360"))
@@ -59,6 +79,11 @@ class EmulatorAndPlatformCatalogTest {
         assertEquals("dos", PlatformCatalog.normalizePlatform("dosbox"))
         assertEquals("ports", PlatformCatalog.normalizePlatform("PortMaster"))
         assertEquals("flash", PlatformCatalog.normalizePlatform("Swiff"))
+
+        assertEquals("ps2", PlatformCatalog.normalizePlatform("Sony PlayStation 2"))
+        assertEquals("xbox360", PlatformCatalog.normalizePlatform("Microsoft Xbox 360"))
+        assertEquals("gc", PlatformCatalog.normalizePlatform("Nintendo GameCube"))
+        assertEquals("snes", PlatformCatalog.normalizePlatform("Super Nintendo Entertainment System"))
 
         assertEquals(listOf(9), PlatformCatalog.igdbPlatformIdsFor("ps3"))
         assertEquals(listOf(11), PlatformCatalog.igdbPlatformIdsFor("xbox"))
@@ -73,6 +98,14 @@ class EmulatorAndPlatformCatalogTest {
         assertEquals("windows", PlatformCatalog.inferPlatformFromExtension("Hollow Knight.gamenative"))
         assertEquals("ports", PlatformCatalog.inferPlatformFromExtension("Celeste.port"))
         assertEquals("flash", PlatformCatalog.inferPlatformFromExtension("Alien Hominid.swf"))
+    }
+
+    @Test
+    fun `formatVersionTag prevents double v prefix and hides unknown`() {
+        assertEquals("v2.2n-4248", formatVersionTag("v2.2n-4248"))
+        assertEquals("v3.0.3", formatVersionTag("3.0.3"))
+        assertEquals("", formatVersionTag("unknown"))
+        assertEquals("", formatVersionTag("  "))
     }
 
     @Test

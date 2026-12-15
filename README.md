@@ -19,12 +19,12 @@
 
 - **OLED-First Dual-Screen Compose UI**: Compact pure-black Material 3 interface comfortable on the AYN Thor's 3.92" bottom OLED screen as well as standard 16:9 displays, with cover-art thumbnails, Android 12+ Splash Screen, Quick Settings Tile, and static launcher shortcuts (**Start Server**, **Re-index**, **Stop Server**).
 - **Persistent Background MCP Server (`ForegroundService`)**: Runs Ktor CIO with WakeLock + Wi-Fi Lock support, persistent notification actions (**Stop Server**, **Re-index Library**), optional `BOOT_COMPLETED` auto-start, live request logging, and optional constant-time Bearer token auth.
-- **RetroHrai! & ROM Library Indexer**:
-  - Recursively scans user-configured ROMs, RetroHrai! assets, and RetroArch/save directories.
-  - Parses EmulationStation-style `gamelist.xml`, JSON metadata manifests, and `.lpl` RetroArch playlists, falling back cleanly to No-Intro/Redump filename normalization.
+- **Multi-Frontend & ROM Library Indexer**:
+  - Recursively scans user-configured ROMs, frontend metadata/asset folders (**RetroHrai!**, **ES-DE**, **Pegasus**, **LaunchBox**, **Daijishō**, **Beacon**, **RESET Collection** — comma-separated for multiple), and RetroArch/save directories.
+  - Parses EmulationStation/RetroHrai `gamelist.xml`, **Pegasus** `metadata.pegasus.txt`/`metadata.txt`, **LaunchBox** `Data/Platforms/*.xml`, JSON metadata manifests, `.lpl` RetroArch playlists, plus ES-DE `downloaded_media/` and LaunchBox `Images/`/`Manuals/`, falling back cleanly to No-Intro/Redump filename normalization.
   - Cross-references `.srm`, `.sav`, `.state*`, `.mcd`, `.ps2`, `.ppst`, and emulator save directories for `hasSaveData` and `lastPlayedTimestamp`.
   - Room SQLite + **FTS4** full-text search with sub-second incremental directory/file mtime checks.
-- **Emulator & Core Discovery + Direct Launch**: Detects installed standalone emulators and frontends (RetroHrai!, Argosy Launcher, DroidDeck, RetroArch 32/64-bit, PPSSPP, AetherSX2/NetherSX2/Turnip/ARMSX2, aPS3e/ARMSX3/RPCSX, Azahar/Lime3DS/Citra, DraStic/melonDS/WatermelonDS, DuckStation/ARMSX1, M64Plus FZ/Pro, Dolphin, Cemu, Vita3K, OpenMW/OpenMW-DS, ScummVM, Flycast/Redream, Eden/Eden Duo/Sudachi/Citron/Yuzu, HakuX/Xemu, Xendroid, PICO-8, GameNative, Starboard, Swiff) plus custom package names and RetroArch cores/playlists.
+- **Emulator, Native Runner & Frontend Discovery + Direct Launch**: Detects installed standalone emulators, native runners, and frontends (**Peanuts Native**, RetroHrai!, **ES-DE**, **Daijishō**, **Beacon**, **LaunchBox**, **Pegasus**, **RESET Collection**, **ARC Browser**, Argosy Launcher, DroidDeck, Cocoon FE, iiSU, Console Launcher, RetroArch 32/64-bit, PPSSPP, AetherSX2/NetherSX2/Turnip/ARMSX2, aPS3e/ARMSX3/RPCSX, Azahar/Lime3DS/Citra, DraStic/melonDS/WatermelonDS, DuckStation/ARMSX1, M64Plus FZ/Pro, Dolphin, Cemu, Vita3K, OpenMW/OpenMW-DS, ScummVM, Flycast/Redream, Eden/Eden Duo/Sudachi/Citron/Yuzu, HakuX/Xemu, Xendroid, PICO-8, GameNative, Starboard, Swiff) plus custom package names and RetroArch cores/playlists.
 - **External Game DB & Home Server**:
   - **IGDB API v4** via automatic Twitch OAuth `client_credentials` token caching/refresh, tagging every hit as `OWNED_ON_DEVICE`, `AVAILABLE_ON_ROMM`, or `NOT_OWNED`.
   - **RomM** self-hosted REST API (`/api/roms` & `/api/platforms`) with HTTP Basic Auth or OAuth2 Bearer token.
@@ -67,8 +67,8 @@ Every release publishes a single consistently signed APK (`thormcp-v<version>.ap
 ### Step 3: Configure Folders & Index Your Library
 
 1. Open the **Settings** tab in ThorMCP.
-2. Set your directories using the folder picker button or by typing paths directly:
-   - **RetroHrai! Assets Folder** (default: `/storage/emulated/0/RetroHrai`) — where `gamelist.xml`, JSON metadata, covers, and PDF manuals live.
+2. Set your directories using the folder picker button, one-tap frontend preset chips, or by typing paths directly:
+   - **Frontend Assets / Metadata Folder(s)** (default: `/storage/emulated/0/RetroHrai`) — supports **RetroHrai!**, **ES-DE** (`/storage/emulated/0/ES-DE`), **LaunchBox** (`/storage/emulated/0/LaunchBox`), **Pegasus** (`/storage/emulated/0/Pegasus`), **Daijishō**, etc. Comma-separate multiple folders if needed.
    - **ROMs Root Folder** (default: `/storage/emulated/0/ROMs`) — organized by platform subfolder (`snes/`, `gba/`, `ps2/`, `ps3/`, `psp/`, `nds/`, `3ds/`, `gc/`, `switch/`, `xbox/`, `xbox360/`, `windows/`, `ports/`, `flash/`, etc.).
    - **RetroArch / Saves Root Folder** (default: `/storage/emulated/0/RetroArch`) — used for `.lpl` playlists, cores/info/config detection, and `.srm`/`.state` save files.
    - **Custom Emulator Packages** *(optional)* — comma-separated Android package IDs for niche or nightly emulators not in the built-in catalog.
@@ -139,7 +139,7 @@ Stage 1 — App Install & Android Permissions
 
 Stage 2 — Storage Paths & Library Indexing
 - Ask me for (and confirm defaults for):
-  - RetroHrai! Assets folder (default: `/storage/emulated/0/RetroHrai`)
+  - Frontend Assets / Metadata folder(s) — supports RetroHrai!, ES-DE, LaunchBox, Pegasus, Daijishō (comma-separated for multiple; default: `/storage/emulated/0/RetroHrai`)
   - ROMs root folder — internal storage or microSD `/storage/<SD-UUID>/...` (default: `/storage/emulated/0/ROMs`)
   - RetroArch / Saves root folder (default: `/storage/emulated/0/RetroArch`)
   - Any Custom Emulator Packages (comma-separated Android package IDs) not already in the built-in catalog.
@@ -375,7 +375,7 @@ Requirements: JDK 21 (or JDK 17+) and Android SDK (`compileSdk = 36`, `build-too
 ./gradlew assembleDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/thormcp-v0.1.1-debug.apk`.
+The debug APK is written to `app/build/outputs/apk/debug/thormcp-v0.1.2-debug.apk`.
 
 ---
 

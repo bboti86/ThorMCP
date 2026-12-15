@@ -15,10 +15,28 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
-        <!-- Launchers -->
+        <!-- Launchers & Frontends -->
         <package android:name="com.retrohrai.launcher" />
+        <package android:name="org.es_de.frontend" />
+        <package android:name="org.es_de.frontend.galaxy" />
+        <package android:name="com.magneticchen.daijishou" />
+        <package android:name="com.radikal.gamelauncher" />
+        <package android:name="com.unbrokensoftware.launchbox" />
+        <package android:name="org.pegasus_frontend.android" />
+        <package android:name="com.retroloungelab.resetcollection" />
+        <package android:name="net.floatingpoint.android.arcturus" />
         <package android:name="com.nendo.argosy" />
         <package android:name="com.droiddeck.launcher" />
+        <package android:name="rip.moth.cocoonshell" />
+        <package android:name="com.iisulauncher" />
+        <package android:name="com.k2.consolelauncher" />
+        <package android:name="dev.cannoli.scorza" />
+        <package android:name="com.neogamelab.neostation" />
+        <package android:name="com.quiverlauncher.app" />
+        <package android:name="com.ruby.wavelauncher" />
+        <package android:name="fyi.slot.konkr" />
+        <package android:name="com.zneko.launcher" />
+        <package android:name="org.retroshelf.app" />
 
         <!-- RetroArch -->
         <package android:name="com.retroarch" />
@@ -60,6 +78,7 @@
         <package android:name="org.scummvm.scummvm" />
 
         <!-- Switch / Nintendo -->
+        <package android:name="dev.nxnative.android.peanuts" />
         <package android:name="dev.eden.eden_emulator" />
         <package android:name="org.eden.emulator" />
         <package android:name="dev.igawa6.edenduo" />

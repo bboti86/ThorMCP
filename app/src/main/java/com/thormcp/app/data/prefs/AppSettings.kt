@@ -29,6 +29,13 @@ data class AppSettings(
         get() = rommBaseUrl.isNotBlank() &&
             (rommApiToken.isNotBlank() || (rommUsername.isNotBlank() && rommPassword.isNotBlank()))
 
+    val frontendAssetsPathList: List<String>
+        get() = retroHraiAssetsPath
+            .split(',', '\n', ';')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
     val customEmulatorPackageList: List<String>
         get() = customEmulatorPackages
             .split(',', '\n', ';')
