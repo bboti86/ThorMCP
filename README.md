@@ -114,7 +114,101 @@ ThorMCP exposes two MCP transports on the same port (default `8765`):
 
 Replace `<THOR_IP>` with your handheld's LAN IP shown on the Dashboard (e.g. `192.168.1.42`) — or `127.0.0.1` for apps running on the AYN Thor itself — and replace `YOUR_TOKEN` with your Bearer token (omit the `Authorization` header if you left the token blank).
 
-### 1. Android On-Device AI Clients (Same Device)
+### 1. Google Antigravity (CLI, App & IDE)
+
+#### Guided Setup Prompt (Paste into a Local Antigravity Session)
+
+Open a **local** Antigravity CLI (`agy`), App, or IDE session on a machine on the same Wi-Fi network as your AYN Thor *(cloud `--remote-agent` sessions run in an isolated VM and cannot reach local LAN IPs)* and paste this prompt so Antigravity walks you through everything interactively:
+
+````text
+Please guide me step by step through setting up ThorMCP on my AYN Thor handheld and connecting it as an MCP server in Google Antigravity.
+
+Rules for this setup:
+- Walk me through ONE stage at a time, ask clearly for any values/preferences you need from me, and wait for my reply before moving to the next stage.
+- Keep secrets safe: never commit Bearer tokens, Twitch secrets, or RomM credentials to git.
+
+Walk through these 5 stages in order:
+
+Stage 1 — App Install & Android Permissions
+- Confirm whether I have ThorMCP installed via Obtainium (`https://github.com/bboti86/ThorMCP`) or GitHub Releases (`thormcp-v*.apk`).
+- Verify I have completed on-device setup:
+  1. Granted All Files Access (`MANAGE_EXTERNAL_STORAGE`) from the Dashboard banner.
+  2. Allowed Notifications when enabling the server.
+  3. Set Android Battery Usage for ThorMCP to Unrestricted and kept WakeLock & Wi-Fi Lock enabled in Settings.
+  4. (Optional) Added the ThorMCP Quick Settings Tile or configured Boot Auto-Start.
+
+Stage 2 — Storage Paths & Library Indexing
+- Ask me for (and confirm defaults for):
+  - RetroHrai! Assets folder (default: `/storage/emulated/0/RetroHrai`)
+  - ROMs root folder — internal storage or microSD `/storage/<SD-UUID>/...` (default: `/storage/emulated/0/ROMs`)
+  - RetroArch / Saves root folder (default: `/storage/emulated/0/RetroArch`)
+  - Any Custom Emulator Packages (comma-separated Android package IDs) not already in the built-in catalog.
+- Have me tap **Re-index** on the Dashboard and check the **Library** tab to confirm my games, covers, manuals, and save data were indexed cleanly.
+
+Stage 3 — Server Network, Security & Startup
+- Ask my preference for:
+  - Local-only (`127.0.0.1`) vs. LAN binding (`0.0.0.0`) so my PC/CLI on the same Wi-Fi can connect.
+  - Server Port (default `8765`).
+  - Bearer API Token (recommend generating one with the magic-wand button in Settings when binding to LAN).
+  - Whether to enable/disable `launch_game_on_device` in Settings.
+- Remind me to tap Save + **Apply Pending Port / Bind (Restart Server)** if changing port or bind settings, then start the server.
+- Ask me to paste either:
+  - My Thor's **LAN MCP URL** (e.g. `http://10.0.0.x:8765/mcp`) and **Bearer Token**, OR
+  - The output from **Copy JSON Config** on the ThorMCP Dashboard.
+
+Stage 4 — Optional External Integrations (IGDB & RomM)
+- Ask if I want to enable **IGDB API v4** (`search_external_gamedb`) and/or a self-hosted **RomM** server (`check_romm_server`):
+  - If IGDB is wanted: guide me through enabling 2FA on Twitch, creating a **Confidential** app at `https://dev.twitch.tv/console` with OAuth Redirect URL `https://localhost` (Twitch requires `https://`), pasting Client ID + Client Secret into ThorMCP Settings, and tapping **Test Connection**.
+  - If RomM is wanted: ask for/guide me to enter my RomM Base URL plus Username/Password or OAuth2 Bearer Token in ThorMCP Settings and tap **Test Connection**.
+
+Stage 5 — Connect ThorMCP to Google Antigravity & Verify Live
+- Ask whether I want ThorMCP registered **globally** (`~/.gemini/config/mcp_config.json`) or **workspace-only** (`.agents/mcp_config.json`).
+- First verify network reachability with `curl -s http://<THOR_IP>:<PORT>/health` (troubleshooting same Wi-Fi SSID / router AP isolation / Bind LAN if unreachable).
+- Register the Streamable HTTP endpoint (`/mcp`, NOT legacy `/sse`):
+  - Global via CLI: `agy mcp add --type http -H "Authorization: Bearer <TOKEN>" thormcp http://<THOR_IP>:<PORT>/mcp` (omit `-H` if Bearer auth is blank), OR
+  - Workspace `.agents/mcp_config.json`: write the `"mcpServers": { "thormcp": { "serverUrl": "...", "headers": { "Authorization": "Bearer ..." } } }` entry.
+- Verify `thormcp` connects cleanly (`agy mcp list` or `/mcp` showing `✓ connected`).
+- Run live smoke tests across:
+  - `list_installed_emulators`
+  - `thor://library/stats` and `thor://emulators/installed` resources
+  - A sample `search_local_library` query
+  - `search_external_gamedb` and/or `check_romm_server` (if configured in Stage 4)
+- Report back a clear summary of indexed games, detected emulators, RetroArch cores, and any issues found.
+````
+
+#### Manual Quick Setup (CLI or `mcp_config.json`)
+
+```bash
+# Register globally in ~/.gemini/config/mcp_config.json (with Bearer token)
+agy mcp add --type http \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  thormcp http://<THOR_IP>:8765/mcp
+
+# Without Bearer token
+agy mcp add --type http thormcp http://<THOR_IP>:8765/mcp
+
+# Verify registration and check status inside agy with /mcp
+agy mcp list
+```
+
+Or edit `~/.gemini/config/mcp_config.json` (global) / `<workspace>/.agents/mcp_config.json` (workspace-local) directly *(use Streamable HTTP `/mcp`; Antigravity requires `serverUrl` or `url` and does not use legacy `/sse`)*:
+
+```json
+{
+  "mcpServers": {
+    "thormcp": {
+      "serverUrl": "http://<THOR_IP>:8765/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+> **Tip:** To control your local LAN `agy` session (alongside ADB and `thormcp`) from a browser or phone, launch it with `agy --remote-control` (or run `/remote-control` inside `agy`).
+
+### 2. Android On-Device AI Clients (Same Device)
 
 For Android AI chat/agent apps installed on the AYN Thor (e.g. **Chatbox**, **ChatterUI**, **Cherry Studio Mobile**, **RikkaHub**, or **Termux**):
 
@@ -122,7 +216,7 @@ For Android AI chat/agent apps installed on the AYN Thor (e.g. **Chatbox**, **Ch
 - **URL:** `http://127.0.0.1:8765/mcp` *(or `http://127.0.0.1:8765/sse` for legacy SSE-only clients)*
 - **Headers:** `Authorization: Bearer YOUR_TOKEN` *(if enabled)*
 
-### 2. Claude Code CLI (macOS, Linux, Windows)
+### 3. Claude Code CLI (macOS, Linux, Windows)
 
 ```bash
 # With Bearer token authentication (recommended on LAN)
@@ -135,7 +229,7 @@ claude mcp add --transport http thormcp http://<THOR_IP>:8765/mcp
 
 Verify connection inside Claude Code with `/mcp`.
 
-### 3. Claude Desktop (macOS & Windows)
+### 4. Claude Desktop (macOS & Windows)
 
 Claude Desktop's local `claude_desktop_config.json` primarily uses `stdio` entries (while remote connectors in Claude UI require HTTPS). To connect directly over your LAN HTTP without exposing your handheld to the internet, bridge via [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) (requires Node.js 18+):
 
@@ -162,7 +256,7 @@ Claude Desktop's local `claude_desktop_config.json` primarily uses `stdio` entri
 
 *(Note the no-space `Authorization:Bearer YOUR_TOKEN` syntax required by `mcp-remote`'s `--header` flag; omit `--header` and the token if auth is disabled, then restart Claude Desktop.)*
 
-### 4. Cursor (macOS, Linux, Windows)
+### 5. Cursor (macOS, Linux, Windows)
 
 Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (workspace):
 
@@ -179,7 +273,7 @@ Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (workspace):
 }
 ```
 
-### 5. VS Code (GitHub Copilot / Cline / Roo Code)
+### 6. VS Code (GitHub Copilot / Cline / Roo Code)
 
 Add to `.vscode/mcp.json` (or VS Code User MCP settings):
 
@@ -199,7 +293,7 @@ Add to `.vscode/mcp.json` (or VS Code User MCP settings):
 
 *(For **Cline** / **Roo Code** settings JSON, use `"mcpServers"` with `"type": "streamableHttp"` and `"url": "http://<THOR_IP>:8765/mcp"`.)*
 
-### 6. Windsurf
+### 7. Windsurf
 
 Add to `~/.codeium/windsurf/mcp_config.json`:
 
@@ -216,13 +310,13 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 }
 ```
 
-### 7. Cherry Studio / LM Studio / Open WebUI
+### 8. Cherry Studio / LM Studio / Open WebUI
 
 - **Cherry Studio (Desktop):** *Settings → MCP Servers → Add Server* → Type: **Streamable HTTP (`streamableHttp`)**, URL: `http://<THOR_IP>:8765/mcp`, Request Header `Authorization: Bearer YOUR_TOKEN`.
 - **LM Studio (`~/.lmstudio/mcp.json`):** Use the standard `"mcpServers"` object with `"url": "http://<THOR_IP>:8765/mcp"` and `"headers"`.
 - **Open WebUI:** *Admin Panel → Settings → External Tools* → Add **MCP (Streamable HTTP)** connection pointing to `http://<THOR_IP>:8765/mcp` with **Bearer** auth.
 
-### 8. Cloud AI Clients (ChatGPT Connectors, Claude Web/Mobile)
+### 9. Cloud AI Clients (ChatGPT Connectors, Claude Web/Mobile)
 
 Cloud-hosted AI clients cannot reach private `192.168.x.x` LAN addresses directly and require a public `https://` endpoint:
 
@@ -230,7 +324,7 @@ Cloud-hosted AI clients cannot reach private `192.168.x.x` LAN addresses directl
 2. Expose `http://127.0.0.1:8765` over HTTPS using **Tailscale Funnel** (`tailscale funnel 8765`) or a **Cloudflare Tunnel** (`cloudflared tunnel --url http://127.0.0.1:8765`) running in Termux or a LAN reverse proxy.
 3. Register `https://<your-tunnel-domain>/mcp` with Bearer authentication in your cloud AI client.
 
-### 9. Inspect & Test with MCP Inspector or `curl`
+### 10. Inspect & Test with MCP Inspector or `curl`
 
 ```bash
 # Quick health check
