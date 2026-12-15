@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.thormcp.app.ThorMcpApplication
@@ -70,6 +71,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _hasAllFilesAccess = MutableStateFlow(Environment.isExternalStorageManager())
     val hasAllFilesAccess: StateFlow<Boolean> = _hasAllFilesAccess.asStateFlow()
 
+    private val _hasOverlayPermission = MutableStateFlow(Settings.canDrawOverlays(application))
+    val hasOverlayPermission: StateFlow<Boolean> = _hasOverlayPermission.asStateFlow()
+
     private val _lanIpAddress = MutableStateFlow<String?>(null)
     val lanIpAddress: StateFlow<String?> = _lanIpAddress.asStateFlow()
 
@@ -125,8 +129,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshEnvironmentState() {
+        val app = getApplication<Application>()
         _hasAllFilesAccess.value = Environment.isExternalStorageManager()
-        _lanIpAddress.value = NetworkUtils.getLocalWifiIpv4Address(getApplication())
+        _hasOverlayPermission.value = Settings.canDrawOverlays(app)
+        _lanIpAddress.value = NetworkUtils.getLocalWifiIpv4Address(app)
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        container.runtimeState.setAppInForeground(inForeground)
     }
 
     fun refreshEmulators() {

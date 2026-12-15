@@ -3,7 +3,9 @@ package com.thormcp.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,8 +103,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.setAppInForeground(true)
         viewModel.refreshEnvironmentState()
         viewModel.refreshEmulators()
+    }
+
+    override fun onPause() {
+        viewModel.setAppInForeground(false)
+        super.onPause()
     }
 
     private fun handleShortcutIntent(intent: Intent?) {
@@ -131,6 +139,7 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
     val playedGames by viewModel.playedGamesCount.collectAsStateWithLifecycle()
     val totalStorageBytes by viewModel.totalStorageBytes.collectAsStateWithLifecycle()
     val hasAllFilesAccess by viewModel.hasAllFilesAccess.collectAsStateWithLifecycle()
+    val hasOverlayPermission by viewModel.hasOverlayPermission.collectAsStateWithLifecycle()
     val lanIp by viewModel.lanIpAddress.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedPlatformFilter.collectAsStateWithLifecycle()
@@ -138,6 +147,19 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
     val emulatorSnapshot by viewModel.emulatorSnapshot.collectAsStateWithLifecycle()
     val igdbTestState by viewModel.igdbTestState.collectAsStateWithLifecycle()
     val rommTestState by viewModel.rommTestState.collectAsStateWithLifecycle()
+
+    val openOverlayPermissionSettings: () -> Unit = {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}"),
+        )
+        runCatching { context.startActivity(intent) }
+            .onFailure {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                }
+            }
+    }
 
     val notificationPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -245,12 +267,14 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
                     indexStatus = indexStatus,
                     settings = settings,
                     hasAllFilesAccess = hasAllFilesAccess,
+                    hasOverlayPermission = hasOverlayPermission,
                     lanIp = lanIp,
                     totalGames = totalGames,
                     playedGames = playedGames,
                     totalStorageBytes = totalStorageBytes,
                     platformStats = platformStats,
                     recentLogs = recentLogs,
+                    onRequestOverlayPermission = openOverlayPermissionSettings,
                     onToggleServer = { enable ->
                         if (enable && ContextCompat.checkSelfPermission(
                                 context,
@@ -283,10 +307,12 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
                 ThorTab.Settings -> SettingsScreen(
                     settings = settings,
                     serverStatus = serverStatus,
+                    hasOverlayPermission = hasOverlayPermission,
                     emulatorSnapshot = emulatorSnapshot,
                     igdbTestState = igdbTestState,
                     rommTestState = rommTestState,
                     resolveTreeUri = viewModel::resolveTreeUriToPath,
+                    onRequestOverlayPermission = openOverlayPermissionSettings,
                     onUpdateSettings = viewModel::updateSettings,
                     onRestartServer = viewModel::restartServerIfRunning,
                     onGenerateBearerToken = viewModel::generateBearerToken,

@@ -17,7 +17,7 @@ import java.io.IOException
 
 private val Context.thorDataStore: DataStore<Preferences> by preferencesDataStore(name = "thormcp_settings")
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(private val context: Context) : SettingsProvider {
 
     private object Keys {
         val PORT = intPreferencesKey("server_port")
@@ -70,7 +70,7 @@ class SettingsRepository(private val context: Context) {
             )
         }
 
-    suspend fun getCurrentSettings(): AppSettings = settingsFlow.first()
+    override suspend fun getCurrentSettings(): AppSettings = settingsFlow.first()
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         val current = getCurrentSettings()

@@ -45,4 +45,20 @@ class RomFilenameNormalizerTest {
         assertEquals(romKey, stateKey)
         assertEquals(romKey, autoBakKey)
     }
+
+    @Test
+    fun `cleanDisplayTitle strips -decrypted suffixes from 3DS and Vita filenames`() {
+        assertEquals(
+            "Pokemon X",
+            RomFilenameNormalizer.cleanDisplayTitle("Pokemon X (USA)-decrypted.3ds"),
+        )
+        assertEquals(
+            "Fire Emblem Awakening",
+            RomFilenameNormalizer.cleanDisplayTitle("Fire Emblem Awakening-decrypted (USA).3ds"),
+        )
+        assertEquals(
+            "Mario Kart 7",
+            RomFilenameNormalizer.cleanDisplayTitle("Mario Kart 7 - Decrypted.cci"),
+        )
+    }
 }

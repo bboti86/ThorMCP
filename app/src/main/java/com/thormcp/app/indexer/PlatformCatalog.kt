@@ -191,9 +191,47 @@ object PlatformCatalog {
         PlatformInfo(
             slug = "pcengine",
             displayName = "PC Engine / TurboGrafx-16",
-            aliases = setOf("pcengine", "pce", "tg16", "turbografx", "turbografx-16", "pcecd"),
-            igdbPlatformIds = listOf(86, 150),
-            extensions = setOf("pce", "sgx", "cue", "chd", "zip", "7z"),
+            aliases = setOf("pcengine", "pce", "tg16", "turbografx", "turbografx-16"),
+            igdbPlatformIds = listOf(86),
+            extensions = setOf("pce", "sgx", "zip", "7z"),
+        ),
+        PlatformInfo(
+            slug = "pcenginecd",
+            displayName = "PC Engine CD / TurboGrafx-CD",
+            aliases = setOf(
+                "pcenginecd",
+                "pcecd",
+                "pce-cd",
+                "tg16cd",
+                "tgcd",
+                "turbografx-cd",
+                "turbografxcd",
+                "pc engine cd",
+                "supergrafx",
+            ),
+            igdbPlatformIds = listOf(150),
+            extensions = setOf("chd", "cue", "bin", "ccd", "m3u", "iso", "zip", "7z"),
+        ),
+        PlatformInfo(
+            slug = "atari2600",
+            displayName = "Atari 2600",
+            aliases = setOf("atari2600", "atari 2600", "a2600", "2600", "vcs", "atari vcs"),
+            igdbPlatformIds = listOf(59),
+            extensions = setOf("a26", "bin", "rom", "zip", "7z"),
+        ),
+        PlatformInfo(
+            slug = "atari5200",
+            displayName = "Atari 5200",
+            aliases = setOf("atari5200", "atari 5200", "a5200", "5200"),
+            igdbPlatformIds = listOf(66),
+            extensions = setOf("a52", "bin", "car", "rom", "xfd", "atr", "zip", "7z"),
+        ),
+        PlatformInfo(
+            slug = "atari7800",
+            displayName = "Atari 7800",
+            aliases = setOf("atari7800", "atari 7800", "a7800", "7800"),
+            igdbPlatformIds = listOf(60),
+            extensions = setOf("a78", "bin", "cdf", "zip", "7z"),
         ),
         PlatformInfo(
             slug = "scummvm",
@@ -214,21 +252,21 @@ object PlatformCatalog {
             displayName = "OpenMW / Morrowind",
             aliases = setOf("openmw", "omw", "morrowind"),
             igdbPlatformIds = listOf(6),
-            extensions = setOf("esm", "esp", "omwaddon", "omwgame"),
+            extensions = setOf("omwgame", "esm"),
         ),
         PlatformInfo(
             slug = "pico8",
             displayName = "PICO-8",
             aliases = setOf("pico8", "pico-8"),
             igdbPlatformIds = listOf(382),
-            extensions = setOf("p8", "p8.png", "png"),
+            extensions = setOf("p8", "p8.png"),
         ),
         PlatformInfo(
             slug = "ps3",
             displayName = "PlayStation 3",
             aliases = setOf("ps3", "playstation3", "playstation 3", "rpcs3", "rpcsx", "aps3e", "armsx3"),
             igdbPlatformIds = listOf(9),
-            extensions = setOf("iso", "pkg", "ps3", "ps3dir", "bin", "sfb"),
+            extensions = setOf("iso", "pkg", "ps3", "ps3dir", "sfb"),
         ),
         PlatformInfo(
             slug = "xbox",
@@ -276,6 +314,14 @@ object PlatformCatalog {
         }
     }
 
+    private val igdbIdToSlugs: Map<Int, Set<String>> = buildMap<Int, LinkedHashSet<String>> {
+        for (platform in platforms) {
+            for (id in platform.igdbPlatformIds) {
+                getOrPut(id) { linkedSetOf() }.add(platform.slug)
+            }
+        }
+    }
+
     val allRomExtensions: Set<String> = platforms.flatMapTo(linkedSetOf()) { it.extensions }
 
     private val excludedSystemFolders = setOf(
@@ -301,6 +347,7 @@ object PlatformCatalog {
         "sony ",
         "sega ",
         "microsoft ",
+        "atari ",
         "nec ",
         "snk ",
     )
@@ -314,7 +361,7 @@ object PlatformCatalog {
 
         for (prefix in vendorPrefixes) {
             if (cleaned.startsWith(prefix)) {
-                val stripped = cleaned.removePrefix(prefix).trim()
+                val stripped = cleaned.removePrefix(prefix).trimStart('-', ' ').trim()
                 if (stripped.isNotEmpty()) {
                     aliasMap[stripped]?.let { return it }
                     val strippedCompact = stripped.replace(" ", "").replace("-", "")
@@ -333,6 +380,41 @@ object PlatformCatalog {
 
     fun igdbPlatformIdsFor(raw: String?): List<Int> =
         findBySlugOrAlias(raw)?.igdbPlatformIds.orEmpty()
+
+    fun normalizeIgdbPlatforms(platformIds: List<Int>, platformNames: List<String>): Set<String> {
+        val result = linkedSetOf<String>()
+        if (platformIds.isNotEmpty() && platformIds.size == platformNames.size) {
+            for (i in platformIds.indices) {
+                val idMapped = igdbIdToSlugs[platformIds[i]]
+                if (!idMapped.isNullOrEmpty()) {
+                    result += idMapped
+                } else {
+                    val name = platformNames[i].trim()
+                    if (name.isNotEmpty()) {
+                        val slug = findBySlugOrAlias(name)?.slug
+                        result += slug ?: "external:${name.lowercase()}"
+                    }
+                }
+            }
+            return result
+        }
+
+        for (id in platformIds) {
+            igdbIdToSlugs[id]?.let { result += it }
+        }
+        val hadUnmappedId = platformIds.any { igdbIdToSlugs[it].isNullOrEmpty() }
+        for (rawName in platformNames) {
+            val name = rawName.trim()
+            if (name.isEmpty()) continue
+            val slug = findBySlugOrAlias(name)?.slug
+            if (slug != null) {
+                result += slug
+            } else if (platformIds.isEmpty() || (hadUnmappedId && result.isEmpty())) {
+                result += "external:${name.lowercase()}"
+            }
+        }
+        return result
+    }
 
     fun isMediaOrSupportFolder(folderName: String): Boolean {
         val lower = folderName.lowercase()
@@ -373,6 +455,9 @@ object PlatformCatalog {
             "gg" -> "gamegear"
             "cdi", "gdi" -> "dreamcast"
             "pce", "sgx" -> "pcengine"
+            "a26" -> "atari2600"
+            "a52" -> "atari5200"
+            "a78" -> "atari7800"
             "scummvm", "svm" -> "scummvm"
             "p8", "p8.png" -> "pico8"
             "pkg", "ps3", "ps3dir", "sfb" -> "ps3"
@@ -400,7 +485,7 @@ object PlatformCatalog {
         if (platformHint != null) {
             val info = findBySlugOrAlias(platformHint)
             if (info != null) {
-                return ext in info.extensions || ext in allRomExtensions
+                return ext in info.extensions
             }
         }
         return ext in allRomExtensions

@@ -49,6 +49,13 @@ class ServerRuntimeState {
     private val _recentLogs = MutableStateFlow<List<ToolCallLogEntry>>(emptyList())
     val recentLogs: StateFlow<List<ToolCallLogEntry>> = _recentLogs.asStateFlow()
 
+    private val _isAppInForeground = MutableStateFlow(false)
+    val isAppInForeground: StateFlow<Boolean> = _isAppInForeground.asStateFlow()
+
+    fun setAppInForeground(inForeground: Boolean) {
+        _isAppInForeground.value = inForeground
+    }
+
     fun updateServerStatus(transform: (ServerStatusSnapshot) -> ServerStatusSnapshot) {
         _serverStatus.update(transform)
     }

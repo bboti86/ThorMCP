@@ -5,8 +5,8 @@ import com.thormcp.app.data.db.FtsQuerySanitizer
 import com.thormcp.app.data.db.GameDao
 import com.thormcp.app.data.db.GameEntity
 import com.thormcp.app.data.prefs.AppSettings
-import com.thormcp.app.data.prefs.SettingsRepository
-import com.thormcp.app.emulators.EmulatorDetector
+import com.thormcp.app.data.prefs.SettingsProvider
+import com.thormcp.app.emulators.EmulatorLookup
 import com.thormcp.app.emulators.GameLauncher
 import com.thormcp.app.external.IgdbClient
 import com.thormcp.app.external.RommClient
@@ -25,12 +25,10 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -41,8 +39,8 @@ import kotlinx.serialization.json.putJsonObject
 
 class ThorMcpServerBuilder(
     private val gameDao: GameDao,
-    private val settingsRepository: SettingsRepository,
-    private val emulatorDetector: EmulatorDetector,
+    private val settingsRepository: SettingsProvider,
+    private val emulatorDetector: EmulatorLookup,
     private val gameLauncher: GameLauncher,
     private val igdbClient: IgdbClient,
     private val rommClient: RommClient,
@@ -91,7 +89,8 @@ class ThorMcpServerBuilder(
         server.addTool(
             name = TOOL_SEARCH_LOCAL_LIBRARY,
             description = "Search owned retro games indexed on the AYN Thor handheld by title/synopsis/developer " +
-                "keyword, platform (e.g. snes, gba, ps2, psp, nds, 3ds), genre, or save activity.",
+                "keyword, platform (e.g. snes, gba, ps2, psp, nds, 3ds, atari2600, pcenginecd), genre, or save activity. " +
+                "Includes per-game disk size (file_size_bytes, file_size_mb) and supports size/title/recency sorting.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("query") {
@@ -102,7 +101,7 @@ class ThorMcpServerBuilder(
                         put("type", "string")
                         put(
                             "description",
-                            "Optional platform filter such as snes, gba, ps2, ps3, psp, nds, 3ds, gc, wii, switch, xbox, xbox360, windows, ports, flash, arcade.",
+                            "Optional platform filter such as snes, gba, ps2, ps3, psp, nds, 3ds, gc, wii, switch, xbox, xbox360, windows, ports, flash, arcade, atari2600, pcenginecd.",
                         )
                     }
                     putJsonObject("genre") {
@@ -112,6 +111,13 @@ class ThorMcpServerBuilder(
                     putJsonObject("has_save_data") {
                         put("type", "boolean")
                         put("description", "Optional filter for games with local save/state files (true) or unplayed (false).")
+                    }
+                    putJsonObject("sort_by") {
+                        put("type", "string")
+                        put(
+                            "description",
+                            "Optional sort order: 'default' (saved first, then title), 'size_desc' (largest disk usage first), 'size_asc' (smallest first), 'title', or 'last_played'.",
+                        )
                     }
                     putJsonObject("limit") {
                         put("type", "integer")
@@ -133,24 +139,27 @@ class ThorMcpServerBuilder(
                     ?.let { PlatformCatalog.normalizePlatform(it) }
                 val genre = args.stringArg("genre")?.takeIf { it.isNotBlank() }
                 val hasSaveData = args.boolArg("has_save_data")
+                val rawSortBy = args.stringArg("sort_by")?.trim()?.lowercase()
+                val sortBy = if (rawSortBy in VALID_SORT_OPTIONS) rawSortBy!! else "default"
                 val limit = (args.intArg("limit") ?: 25).coerceIn(1, 100)
 
                 val ftsQuery = FtsQuerySanitizer.toPrefixMatchQuery(rawQuery)
                 val matches = if (ftsQuery != null) {
-                    val ftsRows = gameDao.searchFts(ftsQuery, platform, genre, hasSaveData, limit)
+                    val ftsRows = gameDao.searchFts(ftsQuery, platform, genre, hasSaveData, limit, sortBy)
                     if (ftsRows.isNotEmpty()) {
                         ftsRows
                     } else {
-                        gameDao.searchFiltered(rawQuery, platform, genre, hasSaveData, limit)
+                        gameDao.searchFiltered(rawQuery, platform, genre, hasSaveData, limit, sortBy)
                     }
                 } else {
-                    gameDao.searchFiltered(rawQuery, platform, genre, hasSaveData, limit)
+                    gameDao.searchFiltered(rawQuery, platform, genre, hasSaveData, limit, sortBy)
                 }
 
                 val payload = buildJsonObject {
                     put("count", matches.size)
                     put("query", rawQuery)
                     put("platform", platform)
+                    put("sort_by", sortBy)
                     putJsonArray("games") {
                         for (game in matches) {
                             add(gameSummaryJson(game))
@@ -163,7 +172,7 @@ class ThorMcpServerBuilder(
 
         server.addTool(
             name = TOOL_GET_LOCAL_GAME_DETAILS,
-            description = "Get full metadata, exact ROM file path, local cover art/PDF manual paths, " +
+            description = "Get full metadata, exact ROM file path, ROM & save disk usage (bytes/MB), local cover art/PDF manual paths, " +
                 "save-file timestamps, and compatible installed emulators for a specific owned game.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
@@ -203,6 +212,8 @@ class ThorMcpServerBuilder(
 
                 val compatibleEmulators = emulatorDetector.findCompatibleEmulators(game.platform)
                 val saveFiles = parseSaveFiles(game.saveFilesJson)
+                val saveFilesTotalBytes = saveFiles.sumOf { it.sizeBytes }
+                val totalDiskBytes = game.fileSizeBytes + saveFilesTotalBytes
 
                 val payload = buildJsonObject {
                     put("game_id", game.id)
@@ -210,6 +221,10 @@ class ThorMcpServerBuilder(
                     put("platform", game.platform)
                     put("rom_path", game.romPath)
                     put("file_size_bytes", game.fileSizeBytes)
+                    put("file_size_mb", roundMb(game.fileSizeBytes))
+                    put("save_files_total_bytes", saveFilesTotalBytes)
+                    put("total_disk_bytes", totalDiskBytes)
+                    put("total_disk_mb", roundMb(totalDiskBytes))
                     put("file_modified_at", game.fileModifiedAt)
                     put("description", game.description)
                     put("genre", game.genre)
@@ -378,25 +393,22 @@ class ThorMcpServerBuilder(
                     limit = 25,
                 )
 
-                val ownedRows = gameDao.getAllOwnedTitles()
-                val ownedByNorm = ownedRows.groupBy { it.normalizedTitle }
+                val ownedIndex = OwnershipMatcher.OwnedLibraryIndex(gameDao.getAllOwnedTitles())
 
-                val rommByNorm = if (settings.isRommConfigured) {
+                val rommResults = if (settings.isRommConfigured) {
                     val rommQuery = query.ifBlank { similarTo.orEmpty() }
                     runCatching {
                         rommClient.searchRoms(settings, rommQuery, platform, limit = 50)
                     }.getOrDefault(emptyList())
-                        .groupBy { RomFilenameNormalizer.normalizeForMatching(it.title) }
                 } else {
-                    emptyMap()
+                    emptyList()
                 }
 
                 var excludedCount = 0
                 val annotated = mutableListOf<JsonObject>()
                 for (game in igdbResults) {
-                    val norm = RomFilenameNormalizer.normalizeForMatching(game.title)
-                    val localMatches = ownedByNorm[norm].orEmpty()
-                    val rommMatches = rommByNorm[norm].orEmpty()
+                    val localMatches = OwnershipMatcher.matchLocalForIgdb(game, ownedIndex)
+                    val rommMatches = OwnershipMatcher.matchRommForIgdb(game, rommResults)
 
                     val ownershipStatus = when {
                         localMatches.isNotEmpty() -> "OWNED_ON_DEVICE"
@@ -484,14 +496,14 @@ class ThorMcpServerBuilder(
                 val query = args.stringArg("query").orEmpty()
                 val platform = args.stringArg("platform")?.takeIf { it.isNotBlank() }
                 val roms = rommClient.searchRoms(settings, query, platform, limit = 30)
-                val ownedNorms = gameDao.getAllOwnedTitles().mapTo(HashSet()) { it.normalizedTitle }
+                val ownedIndex = OwnershipMatcher.OwnedLibraryIndex(gameDao.getAllOwnedTitles())
 
                 val payload = buildJsonObject {
                     put("romm_url", settings.rommBaseUrl)
                     put("count", roms.size)
                     putJsonArray("roms") {
                         for (rom in roms) {
-                            val norm = RomFilenameNormalizer.normalizeForMatching(rom.title)
+                            val localMatches = OwnershipMatcher.matchLocalForRomm(rom, ownedIndex)
                             add(
                                 buildJsonObject {
                                     put("romm_id", rom.rommId)
@@ -500,7 +512,7 @@ class ThorMcpServerBuilder(
                                     put("platform_slug", rom.platformSlug)
                                     put("platform_name", rom.platformName)
                                     put("size_bytes", rom.sizeBytes)
-                                    put("owned_on_device", norm in ownedNorms)
+                                    put("owned_on_device", localMatches.isNotEmpty())
                                     put("summary", rom.summary)
                                 },
                             )
@@ -560,7 +572,7 @@ class ThorMcpServerBuilder(
                     put("launch_method", result.launchMethod)
                     put("message", result.message)
                 }
-                if (!result.launched) {
+                if (!result.launched && result.launchMethod != "notification_prompt") {
                     throw IllegalStateException(result.message)
                 }
                 prettyJson.encodeToString(JsonObject.serializer(), payload) to result.message
@@ -588,7 +600,7 @@ class ThorMcpServerBuilder(
                 put("backlog_count", (totalGames - playedCount).coerceAtLeast(0))
                 put("platforms_count", stats.size)
                 put("total_storage_bytes", totalBytes)
-                put("total_storage_mb", totalBytes / (1024.0 * 1024.0))
+                put("total_storage_mb", roundMb(totalBytes))
                 put("last_indexed_at", indexStatus.lastIndexedAt)
                 putJsonArray("platforms") {
                     for (row in stats) {
@@ -599,6 +611,7 @@ class ThorMcpServerBuilder(
                                 put("played_count", row.playedCount)
                                 put("backlog_count", (row.gameCount - row.playedCount).coerceAtLeast(0))
                                 put("storage_bytes", row.totalBytes)
+                                put("storage_mb", roundMb(row.totalBytes))
                             },
                         )
                     }
@@ -728,6 +741,8 @@ class ThorMcpServerBuilder(
         put("title", game.title)
         put("platform", game.platform)
         put("rom_path", game.romPath)
+        put("file_size_bytes", game.fileSizeBytes)
+        put("file_size_mb", roundMb(game.fileSizeBytes))
         put("genre", game.genre)
         put("release_date", game.releaseDate)
         put("developer", game.developer)
@@ -737,8 +752,12 @@ class ThorMcpServerBuilder(
         put("last_played_timestamp", game.lastPlayedTimestamp)
         put("has_manual_pdf", !game.manualPdfPath.isNullOrBlank())
         put("has_cover_art", !game.coverArtPath.isNullOrBlank())
+        put("metadata_source", game.metadataSource)
         put("synopsis", game.description?.take(400))
     }
+
+    private fun roundMb(bytes: Long): Double =
+        Math.round((bytes / (1024.0 * 1024.0)) * 100.0) / 100.0
 
     private fun parseSaveFiles(rawJson: String): List<SaveFileInfo> =
         runCatching { Json.decodeFromString<List<SaveFileInfo>>(rawJson) }.getOrDefault(emptyList())
@@ -767,5 +786,7 @@ class ThorMcpServerBuilder(
 
         const val RESOURCE_LIBRARY_STATS = "thor://library/stats"
         const val RESOURCE_INSTALLED_EMULATORS = "thor://emulators/installed"
+
+        private val VALID_SORT_OPTIONS = setOf("default", "size_desc", "size_asc", "title", "last_played")
     }
 }

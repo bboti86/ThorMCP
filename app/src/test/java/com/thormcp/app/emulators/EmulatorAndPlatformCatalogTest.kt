@@ -134,4 +134,46 @@ class EmulatorAndPlatformCatalogTest {
         assertEquals("http://127.0.0.1:8765/mcp", thormcpNoAuth["url"]?.jsonPrimitive?.content)
         assertNull(thormcpNoAuth["headers"])
     }
+
+    @Test
+    fun `strict isSupportedRomFile prevents cross-platform image and plugin leaks`() {
+        assertTrue(PlatformCatalog.isSupportedRomFile(java.io.File("Celeste.p8.png"), "pico8"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("cover.png"), "pico8"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("BigOK.png"), "openmw"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("AreaEffectArrows.esp"), "openmw"))
+        assertTrue(PlatformCatalog.isSupportedRomFile(java.io.File("Morrowind.esm"), "openmw"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("KP_01.7z"), "wiiu"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("KeitoShader.bin"), "wiiu"))
+        assertTrue(PlatformCatalog.isSupportedRomFile(java.io.File("Gambit.rpx"), "wiiu"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("icon0.png"), "vita"))
+        assertFalse(PlatformCatalog.isSupportedRomFile(java.io.File("work.bin"), "vita"))
+    }
+
+    @Test
+    fun `atari 2600 5200 7800 and pcenginecd platforms and RetroArch cores resolve consistently`() {
+        assertEquals("atari2600", PlatformCatalog.normalizePlatform("Atari 2600"))
+        assertEquals("atari2600", PlatformCatalog.normalizePlatform("vcs"))
+        assertEquals("atari5200", PlatformCatalog.normalizePlatform("Atari 5200"))
+        assertEquals("atari7800", PlatformCatalog.normalizePlatform("Atari 7800"))
+        assertEquals("pcenginecd", PlatformCatalog.normalizePlatform("pcecd"))
+        assertEquals("pcenginecd", PlatformCatalog.normalizePlatform("TurboGrafx-CD"))
+        assertEquals("pcengine", PlatformCatalog.normalizePlatform("tg16"))
+
+        assertEquals(listOf(59), PlatformCatalog.igdbPlatformIdsFor("atari2600"))
+        assertEquals(listOf(66), PlatformCatalog.igdbPlatformIdsFor("atari5200"))
+        assertEquals(listOf(60), PlatformCatalog.igdbPlatformIdsFor("atari7800"))
+        assertEquals(listOf(150), PlatformCatalog.igdbPlatformIdsFor("pcenginecd"))
+
+        val ra64 = EmulatorCatalog.findDescriptor("com.retroarch.aarch64")!!
+        assertTrue(setOf("atari2600", "atari5200", "atari7800", "pcenginecd").all { it in ra64.supportedPlatforms })
+
+        assertTrue("pcenginecd" in EmulatorCatalog.inferPlatformsForKnownCore("Geargrafx"))
+        assertTrue("pcengine" in EmulatorCatalog.inferPlatformsForKnownCore("Geargrafx"))
+        assertTrue("pcenginecd" in EmulatorCatalog.inferPlatformsForKnownCore("Beetle PCE"))
+        assertEquals(setOf("atari2600"), EmulatorCatalog.inferPlatformsForKnownCore("Stella"))
+        assertEquals(setOf("atari5200"), EmulatorCatalog.inferPlatformsForKnownCore("a5200"))
+        assertEquals(setOf("atari7800"), EmulatorCatalog.inferPlatformsForKnownCore("ProSystem"))
+        // Plain platform names must not be treated as RetroArch core names
+        assertTrue(EmulatorCatalog.inferPlatformsForKnownCore("snes").isEmpty())
+    }
 }

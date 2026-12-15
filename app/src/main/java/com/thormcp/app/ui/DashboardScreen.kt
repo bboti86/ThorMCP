@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
@@ -120,12 +121,14 @@ fun DashboardScreen(
     indexStatus: IndexStatusSnapshot,
     settings: AppSettings,
     hasAllFilesAccess: Boolean,
+    hasOverlayPermission: Boolean,
     lanIp: String?,
     totalGames: Int,
     playedGames: Int,
     totalStorageBytes: Long,
     platformStats: List<PlatformStatRow>,
     recentLogs: List<ToolCallLogEntry>,
+    onRequestOverlayPermission: () -> Unit,
     onToggleServer: (Boolean) -> Unit,
     onReindex: () -> Unit,
     onClearLogs: () -> Unit,
@@ -160,10 +163,17 @@ fun DashboardScreen(
             }
         }
 
+        if (settings.allowLaunchTool && !hasOverlayPermission) {
+            item {
+                OverlayPermissionCard(onGrantClick = onRequestOverlayPermission)
+            }
+        }
+
         item {
             ServerControlCard(
                 serverStatus = serverStatus,
                 settings = settings,
+                hasOverlayPermission = hasOverlayPermission,
                 onToggleServer = onToggleServer,
             )
         }
@@ -294,11 +304,48 @@ private fun StoragePermissionCard(onGrantClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun OverlayPermissionCard(onGrantClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1909)),
+        border = BorderStroke(1.dp, ThorAmber.copy(alpha = 0.55f)),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Layers, contentDescription = null, tint = ThorAmber, modifier = Modifier.size(18.dp))
+                Text(
+                    text = "Overlay Permission Needed for Background Launches",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ThorAmber,
+                )
+            }
+            Text(
+                text = "Android 13+ blocks background apps from launching emulators directly unless 'Display over other apps' (SYSTEM_ALERT_WINDOW) is granted. Without it, remote launch requests post a tap-to-launch notification instead.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Button(
+                onClick = onGrantClick,
+                colors = ButtonDefaults.buttonColors(containerColor = ThorAmber, contentColor = Color.Black),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.height(34.dp),
+            ) {
+                Icon(Icons.Rounded.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Grant Overlay Permission", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ServerControlCard(
     serverStatus: ServerStatusSnapshot,
     settings: AppSettings,
+    hasOverlayPermission: Boolean,
     onToggleServer: (Boolean) -> Unit,
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -395,6 +442,12 @@ private fun ServerControlCard(
                 }
                 if (settings.keepWakeAndWifiLock) {
                     MiniBadge(text = "WAKE+WIFI LOCK", color = ThorAmber)
+                }
+                if (settings.allowLaunchTool) {
+                    MiniBadge(
+                        text = if (hasOverlayPermission) "LAUNCH READY" else "LAUNCH: NOTIFY",
+                        color = if (hasOverlayPermission) ThorEmerald else ThorAmber,
+                    )
                 }
                 if (settings.isIgdbConfigured) {
                     MiniBadge(text = "IGDB READY", color = ThorCyan)

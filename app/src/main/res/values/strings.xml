@@ -2,6 +2,8 @@
     <string name="app_name">ThorMCP</string>
     <string name="notification_channel_name">ThorMCP Server</string>
     <string name="notification_channel_desc">Persistent status for the local Model Context Protocol server</string>
+    <string name="launch_notification_channel_name">Game Launch Prompts</string>
+    <string name="launch_notification_channel_desc">Tap-to-launch notifications when Android blocks background game launches</string>
     <string name="tile_label">ThorMCP</string>
     <string name="shortcut_start_short">Start Server</string>
     <string name="shortcut_start_long">Start MCP Server</string>

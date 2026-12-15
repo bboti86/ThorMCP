@@ -43,6 +43,7 @@ class AppContainer(context: Context) {
             context = appContext,
             emulatorDetector = emulatorDetector,
             settingsRepository = settingsRepository,
+            isAppInForeground = { runtimeState.isAppInForeground.value },
         )
     }
 

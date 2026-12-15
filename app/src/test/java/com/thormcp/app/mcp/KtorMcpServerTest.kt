@@ -63,6 +63,7 @@ class KtorMcpServerTest {
             genre: String?,
             hasSaveData: Boolean?,
             limit: Int,
+            sortBy: String,
         ): List<GameEntity> = games
 
         override suspend fun searchFiltered(
@@ -71,6 +72,7 @@ class KtorMcpServerTest {
             genre: String?,
             hasSaveData: Boolean?,
             limit: Int,
+            sortBy: String,
         ): List<GameEntity> = games
 
         override suspend fun getById(id: Long): GameEntity? = games.firstOrNull { it.id == id }

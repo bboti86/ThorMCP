@@ -11,7 +11,9 @@ data class SaveFileInfo(
     val sizeBytes: Long,
 )
 
-class SaveStateScanner {
+class SaveStateScanner(
+    private val defaultExtraRoots: List<String> = DEFAULT_EXTRA_ROOTS,
+) {
 
     companion object {
         val SAVE_EXTENSIONS = setOf(
@@ -19,6 +21,14 @@ class SaveStateScanner {
         )
         private val STATE_BASE_EXTENSIONS = setOf("state", "auto", "ppst", "sta")
         private val NUMBERED_STATE_REGEX = Regex("""^(state|slot|s)\d+$""", RegexOption.IGNORE_CASE)
+        val DEFAULT_EXTRA_ROOTS = listOf(
+            "/storage/emulated/0/RetroArch/saves",
+            "/storage/emulated/0/RetroArch/states",
+            "/storage/emulated/0/PSP/SAVEDATA",
+            "/storage/emulated/0/PSP/PPSSPP_STATE",
+            "/storage/emulated/0/DraStic/backup",
+            "/storage/emulated/0/DraStic/savestates",
+        )
     }
 
     fun scanSaveFiles(
@@ -26,18 +36,22 @@ class SaveStateScanner {
         romsRootPath: String,
     ): Map<String, List<SaveFileInfo>> {
         val index = HashMap<String, MutableList<SaveFileInfo>>()
-        val candidateRoots = linkedSetOf(
-            savesRootPath,
-            "$savesRootPath/saves",
-            "$savesRootPath/states",
-            romsRootPath,
-            "/storage/emulated/0/RetroArch/saves",
-            "/storage/emulated/0/RetroArch/states",
-            "/storage/emulated/0/PSP/SAVEDATA",
-            "/storage/emulated/0/PSP/PPSSPP_STATE",
-            "/storage/emulated/0/DraStic/backup",
-            "/storage/emulated/0/DraStic/savestates",
-        ).filter { it.isNotBlank() }
+        val trimmedSaves = savesRootPath.trim()
+        val candidateRoots = buildSet {
+            if (trimmedSaves.isNotBlank()) {
+                add(trimmedSaves)
+                add("$trimmedSaves/saves")
+                add("$trimmedSaves/states")
+                File(trimmedSaves).parentFile?.takeIf { it.parentFile != null }?.let { parent ->
+                    add("${parent.absolutePath}/states")
+                    add("${parent.absolutePath}/States")
+                }
+            }
+            if (romsRootPath.isNotBlank()) {
+                add(romsRootPath.trim())
+            }
+            addAll(defaultExtraRoots)
+        }.filter { it.isNotBlank() }
 
         val visitedDirs = HashSet<String>()
         for (rootPath in candidateRoots) {

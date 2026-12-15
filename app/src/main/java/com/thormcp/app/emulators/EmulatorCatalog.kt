@@ -145,7 +145,8 @@ object EmulatorCatalog {
             supportedPlatforms = setOf(
                 "nes", "snes", "gb", "gbc", "gba", "nds", "n64", "psx",
                 "genesis", "sms", "gamegear", "segacd", "saturn", "dreamcast",
-                "arcade", "neogeo", "pcengine", "scummvm", "dos", "pico8",
+                "arcade", "neogeo", "pcengine", "pcenginecd",
+                "atari2600", "atari5200", "atari7800", "scummvm", "dos", "pico8",
             ),
             category = "retroarch",
             launchActivity = "com.retroarch.browser.retroactivity.RetroActivityFuture",
@@ -156,7 +157,8 @@ object EmulatorCatalog {
             supportedPlatforms = setOf(
                 "nes", "snes", "gb", "gbc", "gba", "nds", "n64", "psx",
                 "genesis", "sms", "gamegear", "segacd", "saturn", "dreamcast",
-                "arcade", "neogeo", "pcengine", "scummvm", "dos", "pico8",
+                "arcade", "neogeo", "pcengine", "pcenginecd",
+                "atari2600", "atari5200", "atari7800", "scummvm", "dos", "pico8",
             ),
             category = "retroarch",
             launchActivity = "com.retroarch.browser.retroactivity.RetroActivityFuture",
@@ -166,7 +168,8 @@ object EmulatorCatalog {
             displayName = "RetroArch (32-bit)",
             supportedPlatforms = setOf(
                 "nes", "snes", "gb", "gbc", "gba", "nds", "n64", "psx",
-                "genesis", "sms", "gamegear", "segacd", "arcade", "neogeo", "pcengine",
+                "genesis", "sms", "gamegear", "segacd", "arcade", "neogeo",
+                "pcengine", "pcenginecd", "atari2600", "atari5200", "atari7800",
             ),
             category = "retroarch",
             launchActivity = "com.retroarch.browser.retroactivity.RetroActivityFuture",
@@ -468,7 +471,7 @@ object EmulatorCatalog {
     private val corePrefixToPlatforms: List<Pair<String, Set<String>>> = listOf(
         "fceumm" to setOf("nes"),
         "nestopia" to setOf("nes"),
-        "mesen" to setOf("nes", "snes", "gb", "gbc", "pcengine"),
+        "mesen" to setOf("nes", "snes", "gb", "gbc", "pcengine", "pcenginecd"),
         "snes9x" to setOf("snes"),
         "bsnes" to setOf("snes"),
         "gambatte" to setOf("gb", "gbc"),
@@ -485,6 +488,7 @@ object EmulatorCatalog {
         "dolphin" to setOf("gc", "wii"),
         "swanstation" to setOf("psx"),
         "beetle_psx" to setOf("psx"),
+        "mednafen_psx" to setOf("psx"),
         "pcsx_rearmed" to setOf("psx"),
         "pcsx2" to setOf("ps2"),
         "lrps2" to setOf("ps2"),
@@ -492,6 +496,7 @@ object EmulatorCatalog {
         "genesis_plus_gx" to setOf("genesis", "sms", "gamegear", "segacd"),
         "picodrive" to setOf("genesis", "sms", "segacd"),
         "beetle_saturn" to setOf("saturn"),
+        "mednafen_saturn" to setOf("saturn"),
         "yabause" to setOf("saturn"),
         "yabasanshiro" to setOf("saturn"),
         "kronos" to setOf("saturn"),
@@ -500,24 +505,61 @@ object EmulatorCatalog {
         "mame" to setOf("arcade"),
         "neocd" to setOf("neogeo"),
         "beetle_ngp" to setOf("neogeo"),
-        "beetle_pce" to setOf("pcengine"),
-        "mednafen_pce" to setOf("pcengine"),
+        "geargrafx" to setOf("pcengine", "pcenginecd"),
+        "beetle_pce" to setOf("pcengine", "pcenginecd"),
+        "mednafen_pce" to setOf("pcengine", "pcenginecd"),
+        "stella" to setOf("atari2600"),
+        "atari800" to setOf("atari5200"),
+        "a5200" to setOf("atari5200"),
+        "prosystem" to setOf("atari7800"),
         "scummvm" to setOf("scummvm"),
         "dosbox" to setOf("dos"),
         "fake08" to setOf("pico8"),
     )
 
-    fun inferPlatformsForCore(coreNameOrFile: String): Set<String> {
-        val lower = coreNameOrFile.lowercase()
+    fun inferPlatformsForKnownCore(coreNameOrFile: String): Set<String> {
+        val normalized = coreNameOrFile.lowercase().replace(' ', '_').replace('-', '_')
         val matched = LinkedHashSet<String>()
         for ((prefix, platforms) in corePrefixToPlatforms) {
-            if (prefix in lower) {
+            if (prefix in normalized) {
                 matched += platforms
             }
         }
-        if (matched.isNotEmpty()) return matched
-        PlatformCatalog.findBySlugOrAlias(lower)?.let { matched += it.slug }
         return matched
+    }
+
+    fun inferPlatformsForCore(coreNameOrFile: String): Set<String> {
+        val matched = LinkedHashSet<String>()
+        matched += inferPlatformsForKnownCore(coreNameOrFile)
+        if (matched.isNotEmpty()) return matched
+        PlatformCatalog.findBySlugOrAlias(coreNameOrFile.lowercase())?.let { matched += it.slug }
+        return matched
+    }
+
+    fun inferCoreSoFileName(coreName: String): String {
+        val normalized = coreName.trim().lowercase().replace(Regex("[\\s-]+"), "_")
+        return when {
+            normalized == "beetle_pce_fast" || normalized == "mednafen_pce_fast" ->
+                "mednafen_pce_fast_libretro_android.so"
+            normalized == "beetle_pce" || normalized == "mednafen_pce" ->
+                "mednafen_pce_libretro_android.so"
+            normalized == "beetle_psx_hw" || normalized == "mednafen_psx_hw" ->
+                "mednafen_psx_hw_libretro_android.so"
+            normalized == "beetle_psx" || normalized == "mednafen_psx" ->
+                "mednafen_psx_libretro_android.so"
+            normalized == "beetle_saturn" || normalized == "mednafen_saturn" ->
+                "mednafen_saturn_libretro_android.so"
+            normalized.startsWith("mupen64plus") ->
+                "mupen64plus_next_gles3_libretro_android.so"
+            normalized == "melonds_ds" || normalized == "melondsds" ->
+                "melondsds_libretro_android.so"
+            normalized == "geargrafx" -> "geargrafx_libretro_android.so"
+            normalized == "gambatte" -> "gambatte_libretro_android.so"
+            normalized == "mgba" -> "mgba_libretro_android.so"
+            normalized == "snes9x" -> "snes9x_libretro_android.so"
+            normalized.endsWith("_libretro_android") -> "$normalized.so"
+            else -> "${normalized}_libretro_android.so"
+        }
     }
 
     fun preferredCoreSoForPlatform(platform: String): String? = when (PlatformCatalog.normalizePlatform(platform)) {
@@ -533,7 +575,10 @@ object EmulatorCatalog {
         "dreamcast" -> "flycast_libretro_android.so"
         "arcade" -> "fbneo_libretro_android.so"
         "neogeo" -> "fbneo_libretro_android.so"
-        "pcengine" -> "mednafen_pce_fast_libretro_android.so"
+        "pcengine", "pcenginecd" -> "mednafen_pce_fast_libretro_android.so"
+        "atari2600" -> "stella_libretro_android.so"
+        "atari5200" -> "a5200_libretro_android.so"
+        "atari7800" -> "prosystem_libretro_android.so"
         "scummvm" -> "scummvm_libretro_android.so"
         "dos" -> "dosbox_pure_libretro_android.so"
         else -> null

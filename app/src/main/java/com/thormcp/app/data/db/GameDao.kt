@@ -37,7 +37,14 @@ interface GameDao {
           AND (:platform IS NULL OR LOWER(games.platform) = LOWER(:platform))
           AND (:genre IS NULL OR LOWER(COALESCE(games.genre, '')) LIKE '%' || LOWER(:genre) || '%')
           AND (:hasSaveData IS NULL OR games.hasSaveData = :hasSaveData)
-        ORDER BY games.hasSaveData DESC, COALESCE(games.lastPlayedTimestamp, 0) DESC, games.title ASC
+        ORDER BY
+          CASE WHEN :sortBy = 'size_desc' THEN games.fileSizeBytes END DESC,
+          CASE WHEN :sortBy = 'size_asc' THEN games.fileSizeBytes END ASC,
+          CASE WHEN :sortBy = 'title' THEN LOWER(games.title) END ASC,
+          CASE WHEN :sortBy = 'last_played' THEN COALESCE(games.lastPlayedTimestamp, 0) END DESC,
+          games.hasSaveData DESC,
+          COALESCE(games.lastPlayedTimestamp, 0) DESC,
+          games.title ASC
         LIMIT :limit
         """,
     )
@@ -47,6 +54,7 @@ interface GameDao {
         genre: String?,
         hasSaveData: Boolean?,
         limit: Int,
+        sortBy: String = "default",
     ): List<GameEntity>
 
     @Query(
@@ -58,7 +66,14 @@ interface GameDao {
           AND (:platform IS NULL OR LOWER(platform) = LOWER(:platform))
           AND (:genre IS NULL OR LOWER(COALESCE(genre, '')) LIKE '%' || LOWER(:genre) || '%')
           AND (:hasSaveData IS NULL OR hasSaveData = :hasSaveData)
-        ORDER BY hasSaveData DESC, COALESCE(lastPlayedTimestamp, 0) DESC, title ASC
+        ORDER BY
+          CASE WHEN :sortBy = 'size_desc' THEN fileSizeBytes END DESC,
+          CASE WHEN :sortBy = 'size_asc' THEN fileSizeBytes END ASC,
+          CASE WHEN :sortBy = 'title' THEN LOWER(title) END ASC,
+          CASE WHEN :sortBy = 'last_played' THEN COALESCE(lastPlayedTimestamp, 0) END DESC,
+          hasSaveData DESC,
+          COALESCE(lastPlayedTimestamp, 0) DESC,
+          title ASC
         LIMIT :limit
         """,
     )
@@ -68,6 +83,7 @@ interface GameDao {
         genre: String?,
         hasSaveData: Boolean?,
         limit: Int,
+        sortBy: String = "default",
     ): List<GameEntity>
 
     @Query("SELECT * FROM games WHERE id = :id LIMIT 1")

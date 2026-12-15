@@ -85,10 +85,12 @@ internal fun formatVersionTag(versionName: String): String {
 fun SettingsScreen(
     settings: AppSettings,
     serverStatus: ServerStatusSnapshot,
+    hasOverlayPermission: Boolean,
     emulatorSnapshot: EmulatorSnapshot?,
     igdbTestState: ConnectionTestState,
     rommTestState: ConnectionTestState,
     resolveTreeUri: (Uri) -> String?,
+    onRequestOverlayPermission: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRestartServer: () -> Unit,
     onGenerateBearerToken: () -> Unit,
@@ -537,6 +539,52 @@ fun SettingsScreen(
                         onUpdateSettings { s -> s.copy(allowLaunchTool = checked) }
                     },
                 )
+                if (settings.allowLaunchTool) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            MiniBadge(
+                                text = if (hasOverlayPermission) "OVERLAY GRANTED" else "OVERLAY REQUIRED",
+                                color = if (hasOverlayPermission) ThorEmerald else ThorAmber,
+                            )
+                            Text(
+                                text = if (hasOverlayPermission) {
+                                    "Background emulator launches allowed"
+                                } else {
+                                    "Needed on Android 13+ for background launches"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ThorTextSecondary,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = onRequestOverlayPermission,
+                            border = BorderStroke(
+                                1.dp,
+                                (if (hasOverlayPermission) ThorCyan else ThorAmber).copy(alpha = 0.6f),
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.height(30.dp),
+                        ) {
+                            Text(
+                                text = if (hasOverlayPermission) "Manage" else "Grant",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasOverlayPermission) ThorCyan else ThorAmber,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
                 CompactToggleRow(
                     title = "Periodic Background Sync",
                     subtitle = "Incremental scan every 30 minutes while server runs",

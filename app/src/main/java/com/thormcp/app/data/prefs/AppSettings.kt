@@ -1,5 +1,9 @@
 package com.thormcp.app.data.prefs
 
+interface SettingsProvider {
+    suspend fun getCurrentSettings(): AppSettings
+}
+
 data class AppSettings(
     val port: Int = DEFAULT_PORT,
     val bindToLan: Boolean = true,

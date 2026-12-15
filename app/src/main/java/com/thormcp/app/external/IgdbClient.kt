@@ -95,6 +95,7 @@ data class IgdbGameResult(
     val rating: Double?,
     val genres: List<String>,
     val platforms: List<String>,
+    val platformIds: List<Int> = emptyList(),
     val developers: List<String>,
     val publishers: List<String>,
     val coverUrl: String?,
@@ -300,6 +301,7 @@ class IgdbClient(
             genres = genres.map { it.name }.filter { it.isNotBlank() },
             platforms = platforms.map { it.abbreviation?.takeIf { a -> a.isNotBlank() } ?: it.name }
                 .filter { it.isNotBlank() },
+            platformIds = platforms.map { it.id }.filter { it > 0 },
             developers = devs,
             publishers = pubs,
             coverUrl = coverUrlNormalized,

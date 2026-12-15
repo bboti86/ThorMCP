@@ -17,6 +17,7 @@ object RomFilenameNormalizer {
     private val PAREN_TAG_REGEX = Regex("""\s*\([^)]*\)""")
     private val BRACKET_TAG_REGEX = Regex("""\s*\[[^\]]*\]""")
     private val BRACE_TAG_REGEX = Regex("""\s*\{[^}]*\}""")
+    private val DECRYPTED_SUFFIX_REGEX = Regex("""(?:\s*[-–—]\s*|\s+)decrypted$""", RegexOption.IGNORE_CASE)
     private val MULTI_SPACE_REGEX = Regex("""\s{2,}""")
     private val LEADING_ARTICLES_REGEX = Regex("""^(the|a|an)\s+""", RegexOption.IGNORE_CASE)
     private val NON_ALNUM_REGEX = Regex("""[^a-z0-9\s]""")
@@ -39,6 +40,8 @@ object RomFilenameNormalizer {
             .replace(PAREN_TAG_REGEX, "")
             .replace(BRACKET_TAG_REGEX, "")
             .replace(BRACE_TAG_REGEX, "")
+            .trim()
+            .replace(DECRYPTED_SUFFIX_REGEX, "")
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
             .ifEmpty { stem.trim() }
