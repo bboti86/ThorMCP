@@ -13,6 +13,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -83,6 +84,8 @@ class KtorMcpServerTest {
         override suspend fun getAllExistingRomInfo(): List<ExistingRomInfo> = emptyList()
         override suspend fun getAllOwnedTitles(): List<OwnedTitleInfo> =
             games.map { OwnedTitleInfo(it.normalizedTitle, it.platform) }
+
+        override suspend fun getAllGames(): List<GameEntity> = games
 
         override suspend fun getPlatformStats(): List<PlatformStatRow> =
             listOf(PlatformStatRow(platform = "snes", gameCount = 1, playedCount = 1, totalBytes = 4_194_304L))
@@ -346,5 +349,84 @@ class KtorMcpServerTest {
                 host.stop()
             }
         }
+    }
+
+    @Test
+    fun `sync snapshot endpoint enforces bearer auth and supports ETag 304 and JSON export`() = testApplication {
+        val server = createTestServer()
+        val fakeDao = FakeGameDao()
+        val fixedSnapshot = com.thormcp.app.sync.SyncSnapshotPayload(
+            schemaVersion = 1,
+            deviceId = "ayn-thor-test01",
+            deviceName = "AYN Thor",
+            appVersion = "0.2.0",
+            lanMcpUrl = "http://10.0.0.97:8765/mcp",
+            authRequired = true,
+            snapshotHash = "deadbeefhash1234",
+            syncedAt = 1_797_300_000_000L,
+            retroarchBasePath = "/storage/emulated/0/RetroArch",
+            games = listOf(
+                com.thormcp.app.sync.SyncGameDto(
+                    deviceGameId = 1L,
+                    title = "Chrono Trigger",
+                    normalizedTitle = "chrono trigger",
+                    platform = "snes",
+                    romPath = "/storage/emulated/0/ROMs/snes/Chrono Trigger (USA).sfc",
+                    fileSizeBytes = 4_194_304L,
+                    hasSaveData = true,
+                ),
+            ),
+        )
+
+        application {
+            configureThorMcpModule(
+                mcpServer = server,
+                bindToLan = true,
+                bearerTokenProvider = { "sync-token-123" },
+                gameDao = fakeDao,
+                snapshotProvider = { fixedSnapshot },
+                deviceIdentityProvider = { "ayn-thor-test01" to "AYN Thor" },
+            )
+        }
+
+        // Health advertises device identity
+        val health = Json.parseToJsonElement(client.get("/health").bodyAsText()).jsonObject
+        assertEquals("ayn-thor-test01", health["device_id"]?.jsonPrimitive?.content)
+        assertEquals("AYN Thor", health["device_name"]?.jsonPrimitive?.content)
+
+        // Unauthenticated snapshot request -> 401
+        val unauth = client.get("/api/sync/snapshot")
+        assertEquals(HttpStatusCode.Unauthorized, unauth.status)
+
+        // Valid request -> 200 with ETag and JSON snapshot
+        val okResp = client.get("/api/sync/snapshot") {
+            header(HttpHeaders.Authorization, "Bearer sync-token-123")
+        }
+        assertEquals(HttpStatusCode.OK, okResp.status)
+        assertEquals("\"deadbeefhash1234\"", okResp.headers[HttpHeaders.ETag])
+        val snapshotObj = Json.parseToJsonElement(okResp.bodyAsText()).jsonObject
+        assertEquals("ayn-thor-test01", snapshotObj["device_id"]?.jsonPrimitive?.content)
+        assertEquals(1, snapshotObj["games"]?.jsonArray?.size)
+
+        // Valid gzip request -> 200 with Content-Encoding: gzip and gunzippable JSON
+        val gzResp = client.get("/api/sync/snapshot") {
+            header(HttpHeaders.Authorization, "Bearer sync-token-123")
+            header(HttpHeaders.AcceptEncoding, "gzip")
+        }
+        assertEquals(HttpStatusCode.OK, gzResp.status)
+        assertEquals("gzip", gzResp.headers[HttpHeaders.ContentEncoding])
+        assertEquals("\"deadbeefhash1234\"", gzResp.headers[HttpHeaders.ETag])
+        val decompressed = java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(gzResp.readRawBytes()))
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        val gzSnapshotObj = Json.parseToJsonElement(decompressed).jsonObject
+        assertEquals("ayn-thor-test01", gzSnapshotObj["device_id"]?.jsonPrimitive?.content)
+
+        // Conditional If-None-Match -> 304 Not Modified
+        val notModified = client.get("/api/sync/snapshot") {
+            header(HttpHeaders.Authorization, "Bearer sync-token-123")
+            header(HttpHeaders.IfNoneMatch, "\"deadbeefhash1234\"")
+        }
+        assertEquals(HttpStatusCode.NotModified, notModified.status)
     }
 }

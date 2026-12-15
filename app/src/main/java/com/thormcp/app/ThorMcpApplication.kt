@@ -12,6 +12,8 @@ import com.thormcp.app.indexer.LibraryIndexer
 import com.thormcp.app.indexer.SaveStateScanner
 import com.thormcp.app.mcp.ServerRuntimeState
 import com.thormcp.app.mcp.ThorMcpServerBuilder
+import com.thormcp.app.sync.HubSyncClient
+import com.thormcp.app.sync.SyncSnapshotBuilder
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -49,6 +51,22 @@ class AppContainer(context: Context) {
 
     val igdbClient: IgdbClient by lazy { IgdbClient() }
     val rommClient: RommClient by lazy { RommClient() }
+
+    val syncSnapshotBuilder: SyncSnapshotBuilder by lazy {
+        SyncSnapshotBuilder(
+            gameDao = database.gameDao(),
+            emulatorDetector = emulatorDetector,
+            settingsProvider = settingsRepository,
+        )
+    }
+
+    val hubSyncClient: HubSyncClient by lazy {
+        HubSyncClient(
+            snapshotBuilder = syncSnapshotBuilder,
+            settingsProvider = settingsRepository,
+            runtimeState = runtimeState,
+        )
+    }
 
     val mcpServerBuilder: ThorMcpServerBuilder by lazy {
         ThorMcpServerBuilder(

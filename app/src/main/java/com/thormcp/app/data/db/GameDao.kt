@@ -114,6 +114,9 @@ interface GameDao {
     @Query("SELECT normalizedTitle, platform FROM games")
     suspend fun getAllOwnedTitles(): List<OwnedTitleInfo>
 
+    @Query("SELECT * FROM games ORDER BY platform ASC, title ASC")
+    suspend fun getAllGames(): List<GameEntity>
+
     @Query(
         """
         SELECT platform,

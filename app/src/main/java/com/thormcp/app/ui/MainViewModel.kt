@@ -14,6 +14,7 @@ import com.thormcp.app.data.db.PlatformStatRow
 import com.thormcp.app.data.prefs.AppSettings
 import com.thormcp.app.emulators.EmulatorSnapshot
 import com.thormcp.app.emulators.InstalledEmulator
+import com.thormcp.app.mcp.HubSyncStatusSnapshot
 import com.thormcp.app.mcp.IndexStatusSnapshot
 import com.thormcp.app.mcp.ServerStatusSnapshot
 import com.thormcp.app.mcp.ToolCallLogEntry
@@ -51,6 +52,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val serverStatus: StateFlow<ServerStatusSnapshot> = container.runtimeState.serverStatus
     val indexStatus: StateFlow<IndexStatusSnapshot> = container.runtimeState.indexStatus
+    val hubSyncStatus: StateFlow<HubSyncStatusSnapshot> = container.runtimeState.hubSyncStatus
     val recentLogs: StateFlow<List<ToolCallLogEntry>> = container.runtimeState.recentLogs
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settingsFlow
@@ -92,6 +94,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _rommTestState = MutableStateFlow<ConnectionTestState>(ConnectionTestState.Idle)
     val rommTestState: StateFlow<ConnectionTestState> = _rommTestState.asStateFlow()
 
+    private val _hubTestState = MutableStateFlow<ConnectionTestState>(ConnectionTestState.Idle)
+    val hubTestState: StateFlow<ConnectionTestState> = _hubTestState.asStateFlow()
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -117,13 +122,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     gameDao.searchFiltered(rawQuery, platformFilter, null, hasSaveOnly, 200)
                 }
             } else {
-                gameDao.searchFiltered(null, platformFilter, null, hasSaveOnly, 200)
+                gameDao.searchFiltered(rawQuery, platformFilter, null, hasSaveOnly, 200)
             }
             emit(rows)
         }.flowOn(Dispatchers.IO)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        viewModelScope.launch {
+            runCatching { container.settingsRepository.ensureDeviceIdentityInitialized() }
+        }
         refreshEnvironmentState()
         refreshEmulators()
     }
@@ -173,9 +181,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _messages.tryEmit(
                     "Indexed ${summary.totalGames} games in ${summary.durationMs}ms",
                 )
+                val latest = container.settingsRepository.getCurrentSettings()
+                if (latest.isHubSyncConfigured && latest.autoSyncToHub) {
+                    val lanIp = NetworkUtils.getLocalWifiIpv4Address(getApplication())
+                    container.hubSyncClient.pushSnapshot(lanIp = lanIp, force = false)
+                }
             }.onFailure { err ->
                 _messages.tryEmit("Index failed: ${err.message ?: "unknown error"}")
             }
+        }
+    }
+
+    fun testHubConnection(hubBaseUrl: String, hubApiToken: String) {
+        viewModelScope.launch {
+            _hubTestState.value = ConnectionTestState.Testing
+            val result = container.hubSyncClient.testConnection(hubBaseUrl, hubApiToken)
+            _hubTestState.value = result.fold(
+                onSuccess = { ConnectionTestState.Success(it) },
+                onFailure = { ConnectionTestState.Failure(it.message ?: "Hub connection failed") },
+            )
+        }
+    }
+
+    fun syncToHubNow(force: Boolean = true) {
+        viewModelScope.launch {
+            val lanIp = NetworkUtils.getLocalWifiIpv4Address(getApplication())
+            val result = container.hubSyncClient.pushSnapshot(lanIp = lanIp, force = force)
+            result.fold(
+                onSuccess = { _messages.tryEmit(it.message) },
+                onFailure = { _messages.tryEmit("Hub sync failed: ${it.message ?: "unknown error"}") },
+            )
         }
     }
 

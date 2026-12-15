@@ -22,6 +22,11 @@ data class AppSettings(
     val keepWakeAndWifiLock: Boolean = true,
     val autoStartOnBoot: Boolean = false,
     val periodicReindexEnabled: Boolean = true,
+    val deviceId: String = "",
+    val deviceName: String = "",
+    val hubBaseUrl: String = "",
+    val hubApiToken: String = "",
+    val autoSyncToHub: Boolean = true,
 ) {
     val bindAddress: String
         get() = if (bindToLan) "0.0.0.0" else "127.0.0.1"
@@ -32,6 +37,9 @@ data class AppSettings(
     val isRommConfigured: Boolean
         get() = rommBaseUrl.isNotBlank() &&
             (rommApiToken.isNotBlank() || (rommUsername.isNotBlank() && rommPassword.isNotBlank()))
+
+    val isHubSyncConfigured: Boolean
+        get() = hubBaseUrl.isNotBlank()
 
     val frontendAssetsPathList: List<String>
         get() = retroHraiAssetsPath
@@ -53,4 +61,19 @@ data class AppSettings(
         const val DEFAULT_ROMS_PATH = "/storage/emulated/0/ROMs"
         const val DEFAULT_SAVES_PATH = "/storage/emulated/0/RetroArch"
     }
+}
+
+object DeviceIdentityDefaults {
+    private val NON_SLUG_CHARS = Regex("[^a-z0-9]+")
+
+    fun slugifyModel(model: String): String =
+        model.trim()
+            .lowercase()
+            .replace(NON_SLUG_CHARS, "-")
+            .trim('-')
+            .take(24)
+            .ifEmpty { "android-handheld" }
+
+    fun generateDeviceId(model: String, randomHexSuffix: String): String =
+        "${slugifyModel(model)}-${randomHexSuffix.lowercase()}"
 }

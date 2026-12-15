@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thormcp.app.data.db.PlatformStatRow
 import com.thormcp.app.data.prefs.AppSettings
+import com.thormcp.app.mcp.HubSyncStatusSnapshot
 import com.thormcp.app.mcp.IndexStatusSnapshot
 import com.thormcp.app.mcp.ServerStatusSnapshot
 import com.thormcp.app.mcp.ToolCallLogEntry
@@ -119,6 +120,7 @@ internal fun buildMcpClientConfigJson(url: String, bearerToken: String): String 
 fun DashboardScreen(
     serverStatus: ServerStatusSnapshot,
     indexStatus: IndexStatusSnapshot,
+    hubSyncStatus: HubSyncStatusSnapshot,
     settings: AppSettings,
     hasAllFilesAccess: Boolean,
     hasOverlayPermission: Boolean,
@@ -131,6 +133,7 @@ fun DashboardScreen(
     onRequestOverlayPermission: () -> Unit,
     onToggleServer: (Boolean) -> Unit,
     onReindex: () -> Unit,
+    onSyncToHub: () -> Unit,
     onClearLogs: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
@@ -172,6 +175,7 @@ fun DashboardScreen(
         item {
             ServerControlCard(
                 serverStatus = serverStatus,
+                hubSyncStatus = hubSyncStatus,
                 settings = settings,
                 hasOverlayPermission = hasOverlayPermission,
                 onToggleServer = onToggleServer,
@@ -199,7 +203,10 @@ fun DashboardScreen(
                 platformsCount = platformStats.size,
                 totalStorageBytes = totalStorageBytes,
                 indexStatus = indexStatus,
+                settings = settings,
+                hubSyncStatus = hubSyncStatus,
                 onReindex = onReindex,
+                onSyncToHub = onSyncToHub,
             )
         }
 
@@ -344,6 +351,7 @@ private fun OverlayPermissionCard(onGrantClick: () -> Unit) {
 @Composable
 private fun ServerControlCard(
     serverStatus: ServerStatusSnapshot,
+    hubSyncStatus: HubSyncStatusSnapshot,
     settings: AppSettings,
     hasOverlayPermission: Boolean,
     onToggleServer: (Boolean) -> Unit,
@@ -454,6 +462,20 @@ private fun ServerControlCard(
                 }
                 if (settings.isRommConfigured) {
                     MiniBadge(text = "ROMM READY", color = ThorEmerald)
+                }
+                if (settings.isHubSyncConfigured) {
+                    val hubBadgeText = when {
+                        hubSyncStatus.isSyncing -> "HUB SYNCING"
+                        hubSyncStatus.lastError != null -> "HUB ERROR"
+                        hubSyncStatus.lastSyncedAt != null -> "HUB SYNCED"
+                        else -> "HUB READY"
+                    }
+                    val hubBadgeColor = when {
+                        hubSyncStatus.lastError != null -> ThorRose
+                        hubSyncStatus.lastSyncedAt != null -> ThorEmerald
+                        else -> ThorCyan
+                    }
+                    MiniBadge(text = hubBadgeText, color = hubBadgeColor)
                 }
             }
 
@@ -569,7 +591,10 @@ private fun LibrarySnapshotCard(
     platformsCount: Int,
     totalStorageBytes: Long,
     indexStatus: IndexStatusSnapshot,
+    settings: AppSettings,
+    hubSyncStatus: HubSyncStatusSnapshot,
     onReindex: () -> Unit,
+    onSyncToHub: () -> Unit,
 ) {
     val playedRatio = if (totalGames > 0) (playedGames.toFloat() / totalGames.toFloat()).coerceIn(0f, 1f) else 0f
     val playedPct = (playedRatio * 100f).toInt()
@@ -667,6 +692,58 @@ private fun LibrarySnapshotCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+
+        if (settings.isHubSyncConfigured) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(ThorSurfaceElevated)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "HUB (${settings.deviceName.ifBlank { settings.deviceId.ifBlank { "This Device" } }})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ThorCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = hubSyncStatus.lastMessage,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (hubSyncStatus.lastError != null) ThorRose else ThorTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = onSyncToHub,
+                    enabled = !hubSyncStatus.isSyncing,
+                    border = BorderStroke(1.dp, ThorEmerald.copy(alpha = 0.6f)),
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    if (hubSyncStatus.isSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 2.dp,
+                            color = ThorEmerald,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Syncing...", style = MaterialTheme.typography.labelSmall, color = ThorEmerald)
+                    } else {
+                        Icon(Icons.Rounded.Hub, contentDescription = null, modifier = Modifier.size(13.dp), tint = ThorEmerald)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Sync Hub", style = MaterialTheme.typography.labelSmall, color = ThorEmerald)
+                    }
+                }
+            }
+        }
     }
 }
 

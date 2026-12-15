@@ -37,6 +37,15 @@ data class ToolCallLogEntry(
     val resultSummary: String,
 )
 
+data class HubSyncStatusSnapshot(
+    val isSyncing: Boolean = false,
+    val lastSyncedAt: Long? = null,
+    val lastPushedHash: String? = null,
+    val lastGameCount: Int = 0,
+    val lastMessage: String = "Not synced yet",
+    val lastError: String? = null,
+)
+
 class ServerRuntimeState {
     private val logIdCounter = AtomicLong(0L)
 
@@ -45,6 +54,9 @@ class ServerRuntimeState {
 
     private val _indexStatus = MutableStateFlow(IndexStatusSnapshot())
     val indexStatus: StateFlow<IndexStatusSnapshot> = _indexStatus.asStateFlow()
+
+    private val _hubSyncStatus = MutableStateFlow(HubSyncStatusSnapshot())
+    val hubSyncStatus: StateFlow<HubSyncStatusSnapshot> = _hubSyncStatus.asStateFlow()
 
     private val _recentLogs = MutableStateFlow<List<ToolCallLogEntry>>(emptyList())
     val recentLogs: StateFlow<List<ToolCallLogEntry>> = _recentLogs.asStateFlow()
@@ -74,6 +86,10 @@ class ServerRuntimeState {
                 message = message,
             )
         }
+    }
+
+    fun updateHubSync(transform: (HubSyncStatusSnapshot) -> HubSyncStatusSnapshot) {
+        _hubSyncStatus.update(transform)
     }
 
     fun recordToolCall(

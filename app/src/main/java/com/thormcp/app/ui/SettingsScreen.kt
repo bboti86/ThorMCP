@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Public
@@ -65,6 +66,7 @@ import com.thormcp.app.BuildConfig
 import com.thormcp.app.R
 import com.thormcp.app.data.prefs.AppSettings
 import com.thormcp.app.emulators.EmulatorSnapshot
+import com.thormcp.app.mcp.HubSyncStatusSnapshot
 import com.thormcp.app.mcp.ServerStatusSnapshot
 import com.thormcp.app.ui.components.SectionHeader
 import com.thormcp.app.ui.theme.ThorAmber
@@ -85,10 +87,12 @@ internal fun formatVersionTag(versionName: String): String {
 fun SettingsScreen(
     settings: AppSettings,
     serverStatus: ServerStatusSnapshot,
+    hubSyncStatus: HubSyncStatusSnapshot,
     hasOverlayPermission: Boolean,
     emulatorSnapshot: EmulatorSnapshot?,
     igdbTestState: ConnectionTestState,
     rommTestState: ConnectionTestState,
+    hubTestState: ConnectionTestState,
     resolveTreeUri: (Uri) -> String?,
     onRequestOverlayPermission: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -96,6 +100,8 @@ fun SettingsScreen(
     onGenerateBearerToken: () -> Unit,
     onTestIgdb: (String, String) -> Unit,
     onTestRomm: (String, String, String, String) -> Unit,
+    onTestHub: (String, String) -> Unit,
+    onSyncToHub: () -> Unit,
     onRefreshEmulators: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
@@ -112,6 +118,11 @@ fun SettingsScreen(
     var rommUser by remember(settings.rommUsername) { mutableStateOf(settings.rommUsername) }
     var rommPass by remember(settings.rommPassword) { mutableStateOf(settings.rommPassword) }
     var rommToken by remember(settings.rommApiToken) { mutableStateOf(settings.rommApiToken) }
+
+    var deviceNameText by remember(settings.deviceName) { mutableStateOf(settings.deviceName) }
+    var deviceIdText by remember(settings.deviceId) { mutableStateOf(settings.deviceId) }
+    var hubUrlText by remember(settings.hubBaseUrl) { mutableStateOf(settings.hubBaseUrl) }
+    var hubTokenText by remember(settings.hubApiToken) { mutableStateOf(settings.hubApiToken) }
 
     var showSecrets by remember { mutableStateOf(false) }
     var showAllEmulators by remember { mutableStateOf(false) }
@@ -520,6 +531,143 @@ fun SettingsScreen(
                 TestConnectionRow(
                     state = rommTestState,
                     onTest = { onTestRomm(rommUrl, rommUser, rommPass, rommToken) },
+                )
+            }
+        }
+
+        item {
+            CompactCard {
+                SectionHeader(
+                    icon = Icons.Rounded.Hub,
+                    title = "HOME HUB SYNC (MULTI-DEVICE)",
+                    trailing = {
+                        MiniBadge(
+                            text = if (settings.isHubSyncConfigured) "CONFIGURED" else "OPTIONAL",
+                            color = if (settings.isHubSyncConfigured) ThorEmerald else ThorTextSecondary,
+                        )
+                    },
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = deviceNameText,
+                        onValueChange = {
+                            deviceNameText = it
+                            onUpdateSettings { s -> s.copy(deviceName = it) }
+                        },
+                        label = { Text("Device Name") },
+                        placeholder = { Text("AYN Thor") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                    )
+                    OutlinedTextField(
+                        value = deviceIdText,
+                        onValueChange = {
+                            deviceIdText = it
+                            onUpdateSettings { s -> s.copy(deviceId = it) }
+                        },
+                        label = { Text("Device ID") },
+                        placeholder = { Text("ayn-thor-...") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = hubUrlText,
+                    onValueChange = {
+                        hubUrlText = it
+                        onUpdateSettings { s -> s.copy(hubBaseUrl = it) }
+                    },
+                    label = { Text("ThorMCP-Hub Base URL") },
+                    placeholder = { Text("http://192.168.1.50:8765") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = hubTokenText,
+                    onValueChange = {
+                        hubTokenText = it
+                        onUpdateSettings { s -> s.copy(hubApiToken = it) }
+                    },
+                    label = { Text("Hub Sync / Bearer Token") },
+                    singleLine = true,
+                    visualTransformation = if (showSecrets) VisualTransformation.None else PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                CompactToggleRow(
+                    title = "Auto-Sync After Index",
+                    subtitle = "Pushes compressed library delta after each ROM scan",
+                    checked = settings.autoSyncToHub,
+                    onCheckedChange = { checked ->
+                        onUpdateSettings { s -> s.copy(autoSyncToHub = checked) }
+                    },
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = { onTestHub(hubUrlText, hubTokenText) },
+                        enabled = hubTestState !is ConnectionTestState.Testing,
+                        colors = ButtonDefaults.buttonColors(containerColor = ThorCyan, contentColor = Color.Black),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        if (hubTestState is ConnectionTestState.Testing) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.Black)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Testing...", style = MaterialTheme.typography.labelMedium)
+                        } else {
+                            Text("Test Connection", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onSyncToHub,
+                        enabled = settings.isHubSyncConfigured && !hubSyncStatus.isSyncing,
+                        border = BorderStroke(1.dp, ThorEmerald.copy(alpha = 0.65f)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        if (hubSyncStatus.isSyncing) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = ThorEmerald)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Syncing...", style = MaterialTheme.typography.labelMedium, color = ThorEmerald)
+                        } else {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = ThorEmerald)
+                            Spacer(Modifier.width(5.dp))
+                            Text("Sync Now", style = MaterialTheme.typography.labelMedium, color = ThorEmerald)
+                        }
+                    }
+                }
+                when (hubTestState) {
+                    is ConnectionTestState.Success -> {
+                        Spacer(Modifier.height(4.dp))
+                        Text(text = hubTestState.message, style = MaterialTheme.typography.bodySmall, color = ThorEmerald)
+                    }
+                    is ConnectionTestState.Failure -> {
+                        Spacer(Modifier.height(4.dp))
+                        Text(text = hubTestState.message, style = MaterialTheme.typography.bodySmall, color = ThorRose)
+                    }
+                    ConnectionTestState.Testing -> {
+                        Spacer(Modifier.height(4.dp))
+                        Text(text = "Contacting ThorMCP-Hub...", style = MaterialTheme.typography.bodySmall, color = ThorAmber)
+                    }
+                    ConnectionTestState.Idle -> Unit
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Last sync: ${hubSyncStatus.lastMessage}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (hubSyncStatus.lastError != null) ThorRose else ThorTextSecondary,
                 )
             }
         }

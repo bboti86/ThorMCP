@@ -1,17 +1,19 @@
 # ThorMCP Technical Architecture & Development Guide
 
-> Technical architecture, local build/testing workflows, and CI/CD maintainer documentation for **ThorMCP v0.1.3** (`com.thormcp.app`, `versionCode = 1003`).  
+> Technical architecture, local build/testing workflows, and CI/CD maintainer documentation for **ThorMCP v0.2.0** (`com.thormcp.app`, `versionCode = 2000`).  
 > Looking to install, configure, or connect an AI client on your handheld? See the **[End-User Guide](../README.md)**.
 
 ---
 
 ## 1. System Overview
 
-ThorMCP hosts an embedded Ktor CIO HTTP/SSE MCP server inside a sticky Android `ForegroundService` (`dataSync`), backed by a Room SQLite + FTS4 local library index, Jetpack DataStore preferences, `PackageManager` emulator/frontend discovery, BAL-safe Android intent launching, and outbound Ktor OkHttp API clients for IGDB v4 and RomM.
+ThorMCP hosts an embedded Ktor CIO HTTP/SSE MCP server and snapshot export API inside a sticky Android `ForegroundService` (`dataSync`), backed by a Room SQLite + FTS4 local library index, Jetpack DataStore preferences, `PackageManager` emulator/frontend discovery, BAL-safe Android intent launching, outbound Ktor OkHttp API clients for IGDB v4 and RomM, and gzipped delta synchronization to **[ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub)** for 24/7 multi-device offline querying.
 
 ```mermaid
 flowchart TD
     Clients["MCP Clients (Antigravity, Claude Code, Cursor, On-Device)"] -->|Streamable HTTP /mcp, Legacy /sse, GET /health| KtorHost["KtorMcpHost (Ktor CIO + CORS + ThorBearerAuth)"]
+    Hub["ThorMCP-Hub (Multi-Device Homelab Docker Companion)"] -->|GET /api/sync/snapshot ETag+gzip & Launch Proxy /mcp| KtorHost
+    SyncClient["HubSyncClient + SyncSnapshotBuilder (schema_version=1)"] -->|POST /api/sync/push gzip| Hub
     KtorHost --> McpSdk["ThorMcpServerBuilder (MCP Kotlin SDK 0.16.0)"]
 
     App["ThorMcpApplication (AppContainer Lazy DI)"] --> Service["McpForegroundService (WakeLock + WifiLock + Watchers)"]
@@ -23,9 +25,13 @@ flowchart TD
 
     Service --> KtorHost
     Service --> McpSdk
+    Service -->|Post-Index Auto-Push| SyncClient
+    SyncClient --> DB["ThorDatabase (Room + FTS4 + DirectoryState)"]
+    SyncClient --> Detector["EmulatorDetector (EmulatorLookup + PackageInspector)"]
+    SyncClient --> State
     McpSdk --> State
-    McpSdk --> DB["ThorDatabase (Room + FTS4 + DirectoryState)"]
-    McpSdk --> Detector["EmulatorDetector (EmulatorLookup + PackageInspector)"]
+    McpSdk --> DB
+    McpSdk --> Detector
     McpSdk --> Launcher["GameLauncher (LaunchPlatformBridge + thormcp_launch_channel)"]
     McpSdk --> Matcher["OwnershipMatcher (Platform + Token-Set Index)"]
     McpSdk --> External["IgdbClient (Twitch OAuth) + RommClient"]
@@ -42,6 +48,7 @@ flowchart TD
     Prefs --> Indexer
     Prefs --> Detector
     Prefs --> Launcher
+    Prefs --> SyncClient
     Prefs --> McpSdk
 ```
 
@@ -55,7 +62,7 @@ Defined in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml) and [`app
 |---|---|---|
 | **Android SDK** | `minSdk = 33`, `targetSdk = 35`, `compileSdk = 36` | Targets Android 13+ storage, package visibility, notification, and BAL APIs |
 | **Java / Kotlin Toolchain** | Kotlin `2.4.21`, KSP `2.3.15`, `JvmTarget.JVM_17` | CI builds run on Temurin JDK 21; local builds require JDK 17+ |
-| **Build System** | Gradle `8.14.4`, AGP `8.13.2` | Dynamic `-PversionName` & `-PversionCode` overrides (`0.1.3` / `1003` default) |
+| **Build System** | Gradle `8.14.4`, AGP `8.13.2` | Dynamic `-PversionName` & `-PversionCode` overrides (`0.2.0` / `2000` default) |
 | **UI Stack** | Jetpack Compose BOM `2026.03.00`, Material 3, Icons Extended, `core-splashscreen` `1.2.0`, `activity-compose` `1.12.4`, Lifecycle `2.10.0` | Dark-first OLED Material 3 theme; debug builds add `.debug` applicationId suffix |
 | **MCP SDK** | `io.modelcontextprotocol:kotlin-sdk-server:0.16.0` | Official Kotlin MCP Server SDK |
 | **HTTP Server & Client** | Ktor `3.5.2` (`ktor-server-cio`, `sse`, `cors`, `content-negotiation`, `kotlinx-json`, `ktor-client-okhttp`) | Embedded CIO engine for low memory overhead |
@@ -79,14 +86,15 @@ To enable fast pure-JVM JUnit tests without Robolectric or `android.jar` framewo
 | Package | Key Classes | Responsibility |
 |---|---|---|
 | `com.thormcp.app` | `ThorMcpApplication`, `AppContainer` | App lifecycle and manual lazy DI graph |
-| `com.thormcp.app.data.db` | `ThorDatabase`, `GameEntity`, `GameFtsEntity`, `DirectoryStateEntity`, `GameDao`, `DirectoryStateDao`, `FtsQuerySanitizer` | Room SQLite schema, FTS4 search, SQLite `CASE` sorting, directory/asset/playlist/meta snapshot state |
-| `com.thormcp.app.data.prefs` | `SettingsProvider`, `AppSettings`, `SettingsRepository` | Jetpack DataStore persistence, clamping/validation, multi-path helpers |
+| `com.thormcp.app.data.db` | `ThorDatabase`, `GameEntity`, `GameFtsEntity`, `DirectoryStateEntity`, `GameDao`, `DirectoryStateDao`, `FtsQuerySanitizer` | Room SQLite schema, FTS4 search, SQLite `CASE` sorting, `getAllGames()` export, directory/asset/playlist/meta snapshot state |
+| `com.thormcp.app.data.prefs` | `SettingsProvider`, `AppSettings`, `DeviceIdentityDefaults`, `SettingsRepository` | Jetpack DataStore persistence, unique device identity generation, Hub sync & external integration credentials |
 | `com.thormcp.app.indexer` | `LibraryIndexer`, `PlatformCatalog`, `GameBundleParsers`, `GamelistXmlParser`, `PegasusMetadataParser`, `JsonMetadataParser`, `RetroArchPlaylistParser`, `RomFilenameNormalizer`, `SaveStateScanner` | Strict 39-platform catalog, bundle collapsing, Switch update/DLC filtering, PKG/SFO/meta.xml parsing, multi-file `.cue`/`.m3u` disk sizing, `AssetFileIndex`, save scanning |
 | `com.thormcp.app.emulators` | `EmulatorCatalog`, `EmulatorLookup`, `EmulatorDetector`, `PackageInspector`, `GameLauncher`, `LaunchPlatformBridge` | 72 built-in packages, RetroArch core discovery, BAL-aware launching & notification fallback |
 | `com.thormcp.app.external` | `IgdbClient`, `RommClient` | Twitch OAuth2 token caching, IGDB APICalypse queries (with `platformIds`), RomM REST client |
-| `com.thormcp.app.mcp` | `KtorMcpHost`, `ThorMcpServerBuilder`, `OwnershipMatcher`, `ServerRuntimeState` | Ktor CIO hosting, constant-time Bearer auth/CORS, 6 MCP tools, 2 MCP resources, platform/token-set ownership matching, foreground & call telemetry |
-| `com.thormcp.app.service` | `McpForegroundService`, `ThorMcpTileService`, `BootCompletedReceiver`, `NetworkUtils` | Persistent background lifecycle, WakeLock/WifiLock, Quick Settings Tile, boot auto-start |
-| `com.thormcp.app.ui` | `MainActivity`, `MainViewModel`, `DashboardScreen`, `LibraryScreen`, `SettingsScreen`, `ThorComponents`, `Theme` | 3-tab OLED Compose UI, overlay/storage banners, cover art LRU cache, client JSON config generator |
+| `com.thormcp.app.sync` | `SyncSnapshotBuilder`, `SyncSnapshotPayload`, `HubSyncClient` | Canonical `schema_version = 1` multi-device snapshot building, deterministic SHA-256 hash dedup, gzipped push sync, Hub ping check |
+| `com.thormcp.app.mcp` | `KtorMcpHost`, `ThorMcpServerBuilder`, `OwnershipMatcher`, `ServerRuntimeState` | Ktor CIO hosting, constant-time Bearer auth/CORS, `GET /api/sync/snapshot` ETag/gzip export, 6 MCP tools, 2 MCP resources, platform/token-set ownership matching, foreground & sync telemetry |
+| `com.thormcp.app.service` | `McpForegroundService`, `ThorMcpTileService`, `BootCompletedReceiver`, `NetworkUtils` | Persistent background lifecycle, WakeLock/WifiLock, Quick Settings Tile, boot auto-start, post-index auto-sync |
+| `com.thormcp.app.ui` | `MainActivity`, `MainViewModel`, `DashboardScreen`, `LibraryScreen`, `SettingsScreen`, `ThorComponents`, `Theme` | 3-tab OLED Compose UI, overlay/storage banners, Home Hub Sync controls & status badges, cover art LRU cache, client JSON config generator |
 
 ---
 
@@ -100,14 +108,15 @@ Implemented in [`KtorMcpHost.kt`](../app/src/main/java/com/thormcp/app/mcp/KtorM
 
 - **Streamable HTTP (`POST` / `GET` / `DELETE /mcp`):** Wired via `mcpStreamableHttp(...)` with `sseHeartbeatConfig { period = 15.seconds }`, `sessionIdleTimeout = 30.minutes`, `maxSessions = 64`, and `enableDnsRebindingProtection = !bindToLan` so LAN connections from remote clients succeed when LAN mode is enabled. Note: `mcpStreamableHttp` installs Ktor `ContentNegotiation` and `SSE` automatically, so manual installation of `ContentNegotiation` is omitted to avoid duplicate plugin conflicts.
 - **Legacy HTTP + SSE (`/sse`):** Wired via `route("/sse") { mcp(...) }` for older mobile or desktop clients requiring legacy SSE.
-- **Health Endpoint (`GET /health`):** Unauthenticated JSON summary reporting `status`, `server`, `version`, `indexed_games`, `active_sessions`, and `auth_required`.
+- **Health Endpoint (`GET /health`):** Unauthenticated JSON summary reporting `status`, `server`, `version`, `device_id`, `device_name`, `indexed_games`, `active_sessions`, and `auth_required`.
+- **Snapshot Export (`GET /api/sync/snapshot`):** Authenticated JSON endpoint (`schema_version = 1`) consumed by **[ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub)** during on-demand or periodic pull syncs. Emits strong `ETag: "<snapshot_hash>"`, honors `If-None-Match` (`304 Not Modified`), and gzip-compresses responses when `Accept-Encoding: gzip` is present.
 
 ### Authentication & CORS
 
-- **Bearer Token Middleware (`ThorBearerAuth` plugin):** Intercepts `/mcp`, `/mcp/*`, `/sse`, and `/sse/*` (bypassing `HTTP OPTIONS` preflight requests and `/health`). When a non-blank `bearerToken` is set, compares the `Authorization: Bearer <token>` header against the live token using constant-time `MessageDigest.isEqual` over UTF-8 bytes; rejects invalid requests with `401 Unauthorized` and `WWW-Authenticate: Bearer realm="ThorMCP"`.
-- **CORS (`CORS` plugin):** Allows `OPTIONS`, `GET`, `POST`, `DELETE`, `anyHost()`, non-simple content types, and explicitly permits/exposes `Authorization`, `Mcp-Session-Id`, and `Mcp-Protocol-Version`.
+- **Bearer Token Middleware (`ThorBearerAuth` plugin):** Intercepts `/mcp`, `/mcp/*`, `/sse`, `/sse/*`, `/api/sync`, and `/api/sync/*` (bypassing `HTTP OPTIONS` preflight requests and `/health`). When a non-blank `bearerToken` is set, compares the `Authorization: Bearer <token>` header against the live token using constant-time `MessageDigest.isEqual` over UTF-8 bytes; rejects invalid requests with `401 Unauthorized` and `WWW-Authenticate: Bearer realm="ThorMCP"`.
+- **CORS (`CORS` plugin):** Allows `OPTIONS`, `GET`, `POST`, `DELETE`, `anyHost()`, non-simple content types, and explicitly permits/exposes `Authorization`, `If-None-Match`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, and `ETag`.
 
-### Exposed MCP Surface (`v0.1.3`)
+### Exposed MCP Surface (`v0.2.0`)
 
 `ThorMcpServerBuilder` advertises `ServerCapabilities.Tools(listChanged = true)` and `ServerCapabilities.Resources(subscribe = false, listChanged = true)`:
 
@@ -248,17 +257,17 @@ Built for crisp legibility on both the AYN Thor's **3.92" bottom OLED screen** a
 Requirements: **JDK 21** (or JDK 17+) and Android SDK (`compileSdk = 36`, `build-tools 35.0.0`).
 
 ```bash
-# Run all pure-JVM unit tests (36 tests / 14 suites)
+# Run all pure-JVM unit tests (40 tests / 15 suites)
 ./gradlew testDebugUnitTest --no-daemon
 
-# Build debug APK -> app/build/outputs/apk/debug/thormcp-v0.1.3-debug.apk
+# Build debug APK -> app/build/outputs/apk/debug/thormcp-v0.2.0-debug.apk
 ./gradlew assembleDebug --no-daemon
 
 # Build unsigned or signed release APK with explicit version overrides
-./gradlew assembleRelease -PversionName=0.1.3 -PversionCode=1003 --no-daemon
+./gradlew assembleRelease -PversionName=0.2.0 -PversionCode=2000 --no-daemon
 ```
 
-### Automated Test Suite (`36 Tests` / `14 Suites`)
+### Automated Test Suite (`40 Tests` / `15 Suites`)
 
 Unit tests run purely on the JVM (mocking Android OS boundaries through `SettingsProvider`, `PackageInspector`, `EmulatorLookup`, and `LaunchPlatformBridge`):
 
@@ -275,7 +284,8 @@ Unit tests run purely on the JVM (mocking Android OS boundaries through `Setting
 | `GameLauncherTest` | BAL `notification_prompt` safety guard, RetroArch `CONFIGFILE` 4-tier fallback precedence, detected core `fileName` selection |
 | `LibraryIndexerTest` | Wii U/Vita/OpenMW/PS3 bundle collapsing, Switch update/DLC filtering, PS3 PKG SFO & Content ID extraction, loose root zip suppression, `.cue` track disk size summing, multi-root playlists, category-first/alias artwork, incremental cache invalidation |
 | `ExternalClientsTest` | Mock HTTP tests for Twitch OAuth caching, APICalypse queries, RomM platform resolution |
-| `KtorMcpServerTest` | In-memory `testApplication` + **real live TCP loopback `KtorMcpHost` CIO + `OkHttp` client** end-to-end handshake (`/health`, `401` Bearer guard, `initialize`, `tools/list`, `tools/call`, `resources/read`) |
+| `HubSyncClientTest` | `DeviceIdentityDefaults`, deterministic `SyncSnapshotBuilder` SHA-256 hash stability, gzipped `POST /api/sync/push`, hash dedup skipping, `force = true` re-push, `/api/sync/ping` test |
+| `KtorMcpServerTest` | In-memory `testApplication` + **real live TCP loopback `KtorMcpHost` CIO + `OkHttp` client** end-to-end handshake (`/health` identity, `401` Bearer guard, `GET /api/sync/snapshot` gzip/`ETag`/`304`, `initialize`, `tools/list`, `tools/call`, `resources/read`) |
 | `OwnershipMatcherAndServerToolsTest` | Platform-aware IGDB & RomM ownership matching, reordered GBA/SNES token-set matching, `sort_by=size_desc`, per-game/save disk totals in JSON responses, `thor://library/stats` `storage_mb`, `notification_prompt` MCP tool output |
 | `UiFormattersTest` | Byte size & uptime formatting helpers |
 
@@ -287,7 +297,7 @@ Unit tests run purely on the JVM (mocking Android OS boundaries through `Setting
 
 - **[`ci.yml`](../.github/workflows/ci.yml):** Runs `./gradlew testDebugUnitTest assembleDebug --no-daemon` on every push or pull request targeting `main`.
 - **[`release.yml`](../.github/workflows/release.yml):** Triggered by git tags matching `v*.*.*` or manual `workflow_dispatch` (`version_name` input):
-  1. Computes deterministic monotonic `versionCode = MAJOR * 1_000_000 + MINOR * 1_000 + PATCH` (`v0.1.3` → `1003`) so Obtainium in-place upgrades never downgrade or fail version checks.
+  1. Computes deterministic monotonic `versionCode = MAJOR * 1_000_000 + MINOR * 1_000 + PATCH` (`v0.2.0` → `2000`) so Obtainium in-place upgrades never downgrade or fail version checks.
   2. Decodes `SIGNING_KEYSTORE_BASE64` into `${{ runner.temp }}/release.jks`.
   3. Enforces release signing inside `app/build.gradle.kts` (`gradle.taskGraph.whenReady` aborts any CI release build missing `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, or `KEY_PASSWORD`).
   4. Runs `./gradlew assembleRelease -PversionName=... -PversionCode=... --no-daemon` and asserts that `app/build/outputs/apk/release/` contains **exactly one** `.apk` (`thormcp-v<versionName>.apk`) so Obtainium selects the right asset unambiguously.
@@ -316,6 +326,6 @@ Consistent signing is mandatory so Obtainium can update installed builds in plac
    - `KEY_PASSWORD`
 4. **Tag and push a release:**
    ```bash
-   git tag -a v0.1.3 -m "ThorMCP v0.1.3"
-   git push origin v0.1.3
+   git tag -a v0.2.0 -m "ThorMCP v0.2.0"
+   git push origin v0.2.0
    ```

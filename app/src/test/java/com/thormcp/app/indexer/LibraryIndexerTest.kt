@@ -84,6 +84,9 @@ class LibraryIndexerTest {
         override suspend fun getAllOwnedTitles(): List<OwnedTitleInfo> =
             gamesByPath.values.map { OwnedTitleInfo(it.normalizedTitle, it.platform) }
 
+        override suspend fun getAllGames(): List<GameEntity> =
+            gamesByPath.values.toList()
+
         override suspend fun getPlatformStats(): List<PlatformStatRow> =
             gamesByPath.values.groupBy { it.platform }.map { (plat, rows) ->
                 PlatformStatRow(

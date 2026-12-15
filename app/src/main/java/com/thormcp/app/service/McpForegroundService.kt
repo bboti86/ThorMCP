@@ -119,13 +119,24 @@ class McpForegroundService : Service() {
     private suspend fun startServerInternal() {
         val app = application as ThorMcpApplication
         val container = app.container
+        runCatching { container.settingsRepository.ensureDeviceIdentityInitialized() }
         val settings = container.settingsRepository.getCurrentSettings()
         currentSettings = settings
 
         val lanIp = NetworkUtils.getLocalWifiIpv4Address(this)
         try {
             val server = container.mcpServerBuilder.build(settings)
-            val host = KtorMcpHost(server, container.database.gameDao())
+            val host = KtorMcpHost(
+                mcpServer = server,
+                gameDao = container.database.gameDao(),
+                snapshotProvider = {
+                    val currentLan = NetworkUtils.getLocalWifiIpv4Address(this@McpForegroundService)
+                    container.syncSnapshotBuilder.buildSnapshot(currentLan)
+                },
+                deviceIdentityProvider = {
+                    currentSettings.deviceId to currentSettings.deviceName
+                },
+            )
             host.start(settings) { currentSettings.bearerToken }
 
             mcpServer = server
@@ -161,6 +172,7 @@ class McpForegroundService : Service() {
                 runCatching { container.libraryIndexer.indexLibrary(forceFull = false) }
                 val updatedCount = runCatching { container.database.gameDao().getTotalCount() }.getOrDefault(0)
                 updateNotification(settings, lanIp, updatedCount)
+                autoPushToHubIfEnabled(container, lanIp)
             }
         } catch (t: Throwable) {
             releaseLocks()
@@ -206,13 +218,15 @@ class McpForegroundService : Service() {
                 while (isActive) {
                     delay(30 * 60 * 1000L)
                     if (Environment.isExternalStorageManager()) {
+                        val currentLan = NetworkUtils.getLocalWifiIpv4Address(this@McpForegroundService)
                         runCatching { container.libraryIndexer.indexLibrary(forceFull = false) }
                         val games = runCatching { container.database.gameDao().getTotalCount() }.getOrDefault(0)
                         updateNotification(
                             currentSettings,
-                            NetworkUtils.getLocalWifiIpv4Address(this@McpForegroundService),
+                            currentLan,
                             games,
                         )
+                        autoPushToHubIfEnabled(container, currentLan)
                     }
                 }
             }
@@ -247,7 +261,9 @@ class McpForegroundService : Service() {
                                 while (isActive) {
                                     delay(30 * 60 * 1000L)
                                     if (Environment.isExternalStorageManager()) {
+                                        val currentLan = NetworkUtils.getLocalWifiIpv4Address(this@McpForegroundService)
                                         runCatching { container.libraryIndexer.indexLibrary(forceFull = false) }
+                                        autoPushToHubIfEnabled(container, currentLan)
                                     }
                                 }
                             }
@@ -268,21 +284,34 @@ class McpForegroundService : Service() {
                     )
                     return@launch
                 }
+                val currentLan = NetworkUtils.getLocalWifiIpv4Address(this@McpForegroundService)
                 runCatching { container.libraryIndexer.indexLibrary(forceFull = forceFull) }
                 val count = runCatching { container.database.gameDao().getTotalCount() }.getOrDefault(0)
                 if (!stopAfterIfIdle) {
                     updateNotification(
                         currentSettings,
-                        NetworkUtils.getLocalWifiIpv4Address(this@McpForegroundService),
+                        currentLan,
                         count,
                     )
                 }
+                autoPushToHubIfEnabled(container, currentLan)
             } finally {
                 if (stopAfterIfIdle && ktorHost == null) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
             }
+        }
+    }
+
+    private suspend fun autoPushToHubIfEnabled(
+        container: com.thormcp.app.AppContainer,
+        lanIp: String?,
+    ) {
+        val latest = runCatching { container.settingsRepository.getCurrentSettings() }
+            .getOrDefault(currentSettings)
+        if (latest.isHubSyncConfigured && latest.autoSyncToHub) {
+            runCatching { container.hubSyncClient.pushSnapshot(lanIp = lanIp, force = false) }
         }
     }
 

@@ -1,6 +1,7 @@
 package com.thormcp.app.data.prefs
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import java.security.SecureRandom
 
 private val Context.thorDataStore: DataStore<Preferences> by preferencesDataStore(name = "thormcp_settings")
 
@@ -37,6 +39,11 @@ class SettingsRepository(private val context: Context) : SettingsProvider {
         val KEEP_WAKE_AND_WIFI_LOCK = booleanPreferencesKey("keep_wake_and_wifi_lock")
         val AUTO_START_ON_BOOT = booleanPreferencesKey("auto_start_on_boot")
         val PERIODIC_REINDEX_ENABLED = booleanPreferencesKey("periodic_reindex_enabled")
+        val DEVICE_ID = stringPreferencesKey("device_id")
+        val DEVICE_NAME = stringPreferencesKey("device_name")
+        val HUB_BASE_URL = stringPreferencesKey("hub_base_url")
+        val HUB_API_TOKEN = stringPreferencesKey("hub_api_token")
+        val AUTO_SYNC_TO_HUB = booleanPreferencesKey("auto_sync_to_hub")
     }
 
     val settingsFlow: Flow<AppSettings> = context.thorDataStore.data
@@ -67,10 +74,34 @@ class SettingsRepository(private val context: Context) : SettingsProvider {
                 keepWakeAndWifiLock = prefs[Keys.KEEP_WAKE_AND_WIFI_LOCK] ?: true,
                 autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: false,
                 periodicReindexEnabled = prefs[Keys.PERIODIC_REINDEX_ENABLED] ?: true,
+                deviceId = prefs[Keys.DEVICE_ID] ?: "",
+                deviceName = prefs[Keys.DEVICE_NAME] ?: "",
+                hubBaseUrl = prefs[Keys.HUB_BASE_URL] ?: "",
+                hubApiToken = prefs[Keys.HUB_API_TOKEN] ?: "",
+                autoSyncToHub = prefs[Keys.AUTO_SYNC_TO_HUB] ?: true,
             )
         }
 
     override suspend fun getCurrentSettings(): AppSettings = settingsFlow.first()
+
+    suspend fun ensureDeviceIdentityInitialized() {
+        val current = getCurrentSettings()
+        if (current.deviceId.isNotBlank() && current.deviceName.isNotBlank()) return
+
+        val model = Build.MODEL?.trim().orEmpty().ifEmpty { "Android Handheld" }
+        val suffixBytes = ByteArray(3)
+        SecureRandom().nextBytes(suffixBytes)
+        val suffix = suffixBytes.joinToString("") { "%02x".format(it) }
+
+        context.thorDataStore.edit { prefs ->
+            if (prefs[Keys.DEVICE_ID].isNullOrBlank()) {
+                prefs[Keys.DEVICE_ID] = DeviceIdentityDefaults.generateDeviceId(model, suffix)
+            }
+            if (prefs[Keys.DEVICE_NAME].isNullOrBlank()) {
+                prefs[Keys.DEVICE_NAME] = model
+            }
+        }
+    }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         val current = getCurrentSettings()
@@ -93,6 +124,11 @@ class SettingsRepository(private val context: Context) : SettingsProvider {
             prefs[Keys.KEEP_WAKE_AND_WIFI_LOCK] = updated.keepWakeAndWifiLock
             prefs[Keys.AUTO_START_ON_BOOT] = updated.autoStartOnBoot
             prefs[Keys.PERIODIC_REINDEX_ENABLED] = updated.periodicReindexEnabled
+            prefs[Keys.DEVICE_ID] = updated.deviceId.trim()
+            prefs[Keys.DEVICE_NAME] = updated.deviceName.trim()
+            prefs[Keys.HUB_BASE_URL] = updated.hubBaseUrl.trim().trimEnd('/')
+            prefs[Keys.HUB_API_TOKEN] = updated.hubApiToken.trim()
+            prefs[Keys.AUTO_SYNC_TO_HUB] = updated.autoSyncToHub
         }
     }
 }

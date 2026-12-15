@@ -21,6 +21,7 @@
 - **Standalone Emulator & RetroArch Core Awareness:** Detects **72 built-in emulators, native runners, and frontends** (including **Peanuts Native**, **Eden**, **Azahar**, **PPSSPP**, **AetherSX2/NetherSX2**, **ARMSX1/2/3**, **aPS3e**, **RPCSX**, **Dolphin**, **Cemu**, **Vita3K**, **OpenMW**, **RetroArch** 32/64-bit, and more), custom packages, and active RetroArch cores (`Gambatte`, `mGBA`, `Snes9x`, `Stella`, `a5200`, `ProSystem`, `Geargrafx`, etc.).
 - **IGDB & Self-Hosted RomM Integration:** Search IGDB for recommendations (with automatic labels showing `OWNED_ON_DEVICE`, `AVAILABLE_ON_ROMM`, or `NOT_OWNED`), or query your home **RomM** library directly.
 - **Launch Games from Chat:** Ask your AI assistant to boot any game on your device into a compatible emulator or RetroArch.
+- **24/7 Multi-Device Companion Hub (`ThorMCP-Hub`):** Optionally sync one or multiple handhelds (`Device Name` + unique `Device ID`) with the companion Docker service [ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub) so AI assistants can still search your libraries, disk usage, save activity, IGDB, and RomM even when handhelds are powered off.
 
 ---
 
@@ -89,6 +90,10 @@ Every release ships a single signed APK (`thormcp-v<version>.apk`), so updates i
 - **RomM Home Server *(Optional)*:**
   - Enter your RomM **Base URL** (e.g. `http://192.168.1.50:8080`) and either **Username + Password** or an **OAuth2 Bearer Token** → tap **Test Connection**.
   - When configured, `check_romm_server` becomes available automatically and IGDB results flag games sitting on your RomM server as `AVAILABLE_ON_ROMM`.
+- **Home Hub Sync *(Optional, Multi-Device 24/7 Mode)*:**
+  - Want AI clients to still query your library, disk space, save timestamps, and emulators when your handheld is powered off or when using **multiple handhelds**? Run the companion Docker server **[ThorMCP-Hub](https://github.com/bboti86/ThorMCP-Hub)** on your homelab/NAS.
+  - Under **Settings → HOME HUB SYNC (MULTI-DEVICE)**, set a friendly **Device Name** (e.g. `AYN Thor`), keep or customize your unique **Device ID**, enter your **ThorMCP-Hub Base URL** (e.g. `http://192.168.1.50:8765`) and **Hub Sync / Bearer Token**, then tap **Test Connection** and **Sync Now**.
+  - Leave **Auto-Sync After Index** ON so ThorMCP pushes gzipped delta snapshots automatically after every scan (and responds to Hub pull requests via `/api/sync/snapshot`).
 
 ### Dual-Screen Tip (AYN Thor)
 

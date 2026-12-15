@@ -138,6 +138,8 @@ class OwnershipMatcherAndServerToolsTest {
         override suspend fun getAllOwnedTitles(): List<OwnedTitleInfo> =
             games.map { OwnedTitleInfo(it.normalizedTitle, it.platform) }
 
+        override suspend fun getAllGames(): List<GameEntity> = games
+
         override suspend fun getPlatformStats(): List<PlatformStatRow> =
             games.groupBy { it.platform }.map { (plat, rows) ->
                 PlatformStatRow(

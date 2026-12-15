@@ -132,6 +132,7 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
 
     val serverStatus by viewModel.serverStatus.collectAsStateWithLifecycle()
     val indexStatus by viewModel.indexStatus.collectAsStateWithLifecycle()
+    val hubSyncStatus by viewModel.hubSyncStatus.collectAsStateWithLifecycle()
     val recentLogs by viewModel.recentLogs.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val platformStats by viewModel.platformStats.collectAsStateWithLifecycle()
@@ -147,6 +148,7 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
     val emulatorSnapshot by viewModel.emulatorSnapshot.collectAsStateWithLifecycle()
     val igdbTestState by viewModel.igdbTestState.collectAsStateWithLifecycle()
     val rommTestState by viewModel.rommTestState.collectAsStateWithLifecycle()
+    val hubTestState by viewModel.hubTestState.collectAsStateWithLifecycle()
 
     val openOverlayPermissionSettings: () -> Unit = {
         val intent = Intent(
@@ -265,6 +267,7 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
                 ThorTab.Dashboard -> DashboardScreen(
                     serverStatus = serverStatus,
                     indexStatus = indexStatus,
+                    hubSyncStatus = hubSyncStatus,
                     settings = settings,
                     hasAllFilesAccess = hasAllFilesAccess,
                     hasOverlayPermission = hasOverlayPermission,
@@ -287,6 +290,7 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
                         }
                     },
                     onReindex = { viewModel.triggerReindex(forceFull = false) },
+                    onSyncToHub = { viewModel.syncToHubNow(force = true) },
                     onClearLogs = viewModel::clearLogs,
                     onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                 )
@@ -307,10 +311,12 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
                 ThorTab.Settings -> SettingsScreen(
                     settings = settings,
                     serverStatus = serverStatus,
+                    hubSyncStatus = hubSyncStatus,
                     hasOverlayPermission = hasOverlayPermission,
                     emulatorSnapshot = emulatorSnapshot,
                     igdbTestState = igdbTestState,
                     rommTestState = rommTestState,
+                    hubTestState = hubTestState,
                     resolveTreeUri = viewModel::resolveTreeUriToPath,
                     onRequestOverlayPermission = openOverlayPermissionSettings,
                     onUpdateSettings = viewModel::updateSettings,
@@ -318,6 +324,8 @@ private fun ThorMcpRootScreen(viewModel: MainViewModel) {
                     onGenerateBearerToken = viewModel::generateBearerToken,
                     onTestIgdb = viewModel::testIgdbConnection,
                     onTestRomm = viewModel::testRommConnection,
+                    onTestHub = viewModel::testHubConnection,
+                    onSyncToHub = { viewModel.syncToHubNow(force = true) },
                     onRefreshEmulators = viewModel::refreshEmulators,
                     onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                 )
