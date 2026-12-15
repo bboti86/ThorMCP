@@ -391,7 +391,25 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 - **LM Studio (`~/.lmstudio/mcp.json`):** Use the standard `"mcpServers"` object with `"url": "http://<THOR_IP>:8765/mcp"` and `"headers"`.
 - **Open WebUI:** *Admin Panel → Settings → External Tools* → Add **MCP (Streamable HTTP)** pointing to `http://<THOR_IP>:8765/mcp` with **Bearer** auth.
 
-### 9. Cloud AI Clients (ChatGPT Connectors, Claude Web/Mobile)
+### 9. Home Assistant (MCP Client & Assist Voice Commands)
+
+You can connect your handheld library and game launcher to **Home Assistant** for smart-home voice control (`"Hey Nabu"` / Voice Preview Edition / Companion App Assist widget):
+
+- **Recommended — Pair via 24/7 `ThorMCP-Hub`:** Home Assistant's MCP Client stays connected persistently and refreshes tools every 30 minutes, so connecting it to **`ThorMCP-Hub`** keeps voice queries working even when your handheld is asleep, while still proxying `launch_game_on_device` live whenever the handheld is awake. *(Pointing directly at `http://<THOR_IP>:8765/mcp` also works while your handheld stays powered on.)*
+- **Use the right integration:** Install **`Model Context Protocol Client`** (`mcp`) in Home Assistant — *not* `Model Context Protocol` (`mcp_server`, which exposes Home Assistant to external AI apps).
+- **Bearer token note:** Home Assistant's built-in **Model Context Protocol Client** UI currently supports no-auth URLs or OAuth 2.0 (on `401`) without a static `Authorization: Bearer` header field. Either place an IP-restricted header-injecting reverse proxy in front of `ThorMCP-Hub` (recommended — see the full Traefik v3 snippet in **[ThorMCP-Hub's Home Assistant guide](https://github.com/bboti86/ThorMCP-Hub#home-assistant-integration-mcp--voice-commands)**) or leave Bearer auth blank only on a strictly private, firewalled LAN.
+
+Quick steps in Home Assistant:
+
+1. **Add MCP Client:** Go to **Settings → Devices & services → Add Integration → Model Context Protocol Client**, enter your Hub or handheld URL (`https://thormcp-ha.home.example.org/mcp` or `http://<THOR_IP>:8765/mcp`), and submit.
+2. **Allow tools in your AI agent:** In **Settings → Devices & services**, open your tool-capable conversation agent (**OpenAI**, **Google Generative AI**, **Anthropic**, or local **Ollama**), click the cogwheel, and enable **ThorMCP** / **ThorMCP-Hub** under **AI tools** alongside **Device control**. Instruct the agent to keep spoken answers concise and resolve `game_id` via `search_local_library` before calling `launch_game_on_device`.
+3. **Configure Assist Voice Pipeline:** Under **Settings → Voice assistants**, select that AI conversation agent, turn **Prefer handling commands locally** **ON** (so lights/switches stay instant and local), pick an open-vocabulary Speech-to-Text engine (**Whisper** or Home Assistant Cloud rather than fixed Speech-to-Phrase), and pick **Piper** or Cloud TTS.
+4. **Try voice commands:**
+   - *"Which games on my AYN Thor use the most storage?"*
+   - *"Launch Super Mario World on my AYN Thor."* *(Grant **Overlay** permission on the handheld so voice launches boot right on screen.)*
+   - *"Dim the living room lights and launch Chrono Trigger on my AYN Thor."*
+
+### 10. Cloud AI Clients (ChatGPT Connectors, Claude Web/Mobile)
 
 Cloud AI services cannot reach private LAN IPs directly and require HTTPS:
 
@@ -401,7 +419,7 @@ Cloud AI services cannot reach private LAN IPs directly and require HTTPS:
   2. Tunnel `http://127.0.0.1:8765` over HTTPS via **Tailscale Funnel** (`tailscale funnel 8765`) or a **Cloudflare Tunnel** (`cloudflared tunnel --url http://127.0.0.1:8765`).
   3. Register `https://<your-tunnel-domain>/mcp` with Bearer auth in your client.
 
-### 10. Quick Connection Test (`curl` & MCP Inspector)
+### 11. Quick Connection Test (`curl` & MCP Inspector)
 
 ```bash
 # Quick health check
